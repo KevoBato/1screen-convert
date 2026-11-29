@@ -16,7 +16,7 @@ from . import APP_NAME, APP_VERSION, textes, version_line
 from .controller import Controller
 
 # Libelle de version propose pour l'interface (decision du proprietaire a prendre : voir GUI-WINDOWS.md).
-VERSION_AFFICHEE = f"Version {APP_VERSION} · candidate privée, non publiée"
+VERSION_AFFICHEE = f"Version {APP_VERSION} · pré-version publique"
 
 ACCUEIL, CONFIGURATION, CONVERSION, RESULTAT = "accueil", "configuration", "conversion", "resultat"
 

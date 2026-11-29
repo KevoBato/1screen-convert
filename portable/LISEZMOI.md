@@ -2,7 +2,7 @@
 
 1Screen Convert transforme **votre propre** ROM Nintendo DS en une copie qui se joue sur **un seul écran**. Le fichier d'origine n'est jamais modifié : le résultat est un nouveau fichier.
 
-> **Pré-version publique 2.0.0-rc.2** (`OSC-V2-RC2`). L'ergonomie n'a pas encore été essayée par des joueurs. La validation globale du produit n'est pas prononcée. English guide: `README.md`.
+> **Pré-version publique 2.1.0-rc.1** (`OSC-V2-1-RC1`). L'ergonomie n'a pas encore été essayée par des joueurs. La validation globale du produit n'est pas prononcée. English guide: `README.md`.
 
 ## Ce qui est pris en charge
 

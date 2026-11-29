@@ -44,6 +44,8 @@ GROUPS = (("Preparation", 0, 4), ("Transformation", 4, 7), ("Verification", 7, 1
 
 # ------------------------------------------------------------------------------------------------ codes
 EXPLAIN_EN = {
+    "GENERIC_MATCH": "No exact profile for this file: experimental generic outputs are offered.",
+    "GENERIC_HGSS_FAILED": "The 1ScreenHGSS conversion could not be applied to this file: try the lr-swap output.",
     "GAME_UNKNOWN": "This game is not recognised. 1Screen Convert only converts games it knows exactly.",
     "GAME_UNSUPPORTED": "This game is identified, but it is not supported.",
     "ROM_UNKNOWN": "The game is recognised, but this exact file has no verified profile (another version, or a "
@@ -132,6 +134,19 @@ FEATURES_EN = {
                      ("ok", "Battle menu redrawn as a 2 × 2 grid"),
                      ("warn", "Pokégear calls: press L+R to read them")),
 }
+# Voie generique : ce que la sortie fait vraiment (osc.universal.route).
+FEATURES_GENERIC = {
+    "1screenhgss-generic": (("ok", "Menus and battles on the top screen (1ScreenHGSS)"),
+                            ("warn", "Experimental: this exact file was never tested"),
+                            ("warn", "Keep a copy of your saves before playing")),
+    "lr-swap": (("ok", "Plays on one screen: L+R shows the other screen"),
+                ("warn", "Menus are not redrawn: press L+R when the game needs the bottom screen"),
+                ("warn", "Experimental: keep a copy of your saves before playing")),
+}
+AFTER_CAPTION = "Everything on one screen, menus included. The bottom screen is still one L+R away."
+AFTER_CAPTION_SWAP = "One screen at a time: press L+R to show the other one. Nothing else changes."
+STEPS_GENERIC_EN = {"profile": "Game identified: generic route", "adapter_game": "Layer applicable to this game",
+                    "output_size": "Fits on a DS cartridge", "output_sha256": "Second conversion identical"}
 FEATURES_EXPERIMENTAL = (("warn", "Experimental: not validated for this game"),
                          ("warn", "Keep a copy of your saves before playing"))
 FEATURES_FALLBACK = (("warn", "See the full test notes for what is shown to work"),)
@@ -166,9 +181,17 @@ def size_text(size: int) -> str:
     return f"{size:,} bytes"
 
 
-def game_names(game: str | None) -> tuple[str, str]:
+# Voie generique (sans profil) : nom lisible d'apres les 3 premieres lettres du code de jeu.
+GAME_CODES_EN = {"IPK": "Pokémon HeartGold", "IPG": "Pokémon SoulSilver", "CPU": "Pokémon Platinum",
+                 "ADA": "Pokémon Diamond", "APA": "Pokémon Pearl", "IRB": "Pokémon Black", "IRA": "Pokémon White",
+                 "IRE": "Pokémon Black 2", "IRD": "Pokémon White 2"}
+
+
+def game_names(game: str | None, code: str | None = None) -> tuple[str, str]:
     if game in GAMES_EN:
         return GAMES_EN[game]
+    if code and code[:3] in GAME_CODES_EN:
+        return GAME_CODES_EN[code[:3]], f"Nintendo DS · {code}"
     return (game or "Unknown game"), "Nintendo DS"
 
 
@@ -214,6 +237,7 @@ class Model:
     status_bold: str
     status_rest: str
     report_available: bool
+    after_caption: str = AFTER_CAPTION
 
 
 def _screen(c) -> str:
@@ -232,9 +256,11 @@ def _screen(c) -> str:
 
 def _checks(c, screen: str) -> tuple:
     rows = []
+    generic = c.inspection is not None and c.inspection.supported and c.inspection.profile_id is None
     for index, (name, _label) in enumerate(service.STEPS):
         state = "attente" if screen in ("home", "ready", "refused") else c.steps.get(name, "attente")
-        rows.append(Check(index, name, STEPS_EN.get(name, name), state))
+        label = STEPS_GENERIC_EN.get(name) if generic and name in STEPS_GENERIC_EN else STEPS_EN.get(name, name)
+        rows.append(Check(index, name, label, state))
     if screen == "converting" and not any(r.state == "en_cours" for r in rows):
         nxt = next((r for r in rows if r.state != "ok"), None)
         if nxt is not None:
@@ -249,15 +275,18 @@ def build(c) -> Model:
 
     # ---- compatibilite (gauche)
     if supported:
-        name, sub = game_names(i.game)
+        name, sub = game_names(i.game, i.game_code if i.profile_id is None else None)
         status = ch.status if ch is not None else "EXPERIMENTAL"
         verdict = ("ok", "Compatible", LEVEL_SENTENCE.get(status, status))
         compat_badge = ("ok", "Recognised")
         game = (name, sub, "ok")
-        rom_rows = (("Fingerprint", f"Matches profile {i.profile_id}"), ("Size", size_text(i.size)),
+        rom_rows = (("Fingerprint", f"Matches profile {i.profile_id}" if i.profile_id else "No exact profile"),
+                    ("Size", size_text(i.size)),
                     ("Original", "Read only, never modified"))
         support = LEVELS.get(status, ("warn", status))
-        if ch is not None and ch.experimental:
+        if ch is not None and ch.name in FEATURES_GENERIC and i.profile_id is None:
+            features = FEATURES_GENERIC[ch.name]
+        elif ch is not None and ch.experimental:
             features = FEATURES_EXPERIMENTAL
         else:
             features = FEATURES_EN.get(ch.name if ch else "", FEATURES_FALLBACK)
@@ -359,11 +388,12 @@ def build(c) -> Model:
         "refused": ("Error", "file not recognised"),
     }[screen]
     drop_title = "Choose another file" if screen == "refused" else "Drop your ROM here"
-    drop_text = ("HeartGold and SoulSilver (French versions) are recognised." if screen == "refused"
+    drop_text = ("Any Nintendo DS game made with Nintendo's SDK is accepted." if screen == "refused"
                  else "A .nds file from your own cartridge. The original is never modified.")
 
     return Model(screen, title, title_sub, verdict, compat_badge, game, rom_rows, support, tuple(features), notes,
                  folder, filename, editable, created, bool(supported and c.needs_confirmation), bool(c.confirmed),
                  problem, safe, checks, done, check_line, check_badge, arrow, progress, primary, secondary,
                  drop_title, drop_text, status_bold, status_rest,
-                 bool(r is not None and getattr(r, "report_path", None) is not None))
+                 bool(r is not None and getattr(r, "report_path", None) is not None),
+                 AFTER_CAPTION_SWAP if ch is not None and ch.name == "lr-swap" else AFTER_CAPTION)

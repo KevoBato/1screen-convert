@@ -1,39 +1,40 @@
 # 1Screen Convert
 
-Play Pokémon HeartGold / SoulSilver on **one screen**, with buttons only.
+Play **Nintendo DS games on one screen**, with buttons only: Pokémon HeartGold / SoulSilver, Platinum, Black,
+Black 2, their romhacks, and any other DS game.
 
-1Screen Convert takes **your own** Nintendo DS dump and writes a **new** `.nds` file in which everything
-(field, menus, battles) is shown on a single screen. Your original file is never modified. It comes as a desktop
-app (Windows and macOS) and a command-line tool (the engine's Python package is `osc`).
+1Screen Convert takes **your own** DS dump and writes a **new** `.nds` file. Your original file is never modified.
+It comes as a desktop app (Windows and macOS) and a command-line tool (the engine's Python package is `osc`).
 
-> **Status: public pre-release `2.0.0-rc.2`.** It works on the dumps listed below and has been played in
-> emulators, but it has not been tested by many players yet. Keep a copy of your saves.
+> **Status: public pre-release `2.1.0-rc.1`.** Played in emulators, not yet tested by many players. Keep a copy
+> of your saves.
 
-It builds on [1ScreenHGSS](#credits) by yabi4 (MIT), and adds exact-dump profiles, verified outputs, a GBA-style
-compact menu layout, a 2×2 battle menu with a cursor, and a GUI.
+It builds on [1ScreenHGSS](#credits) by yabi4 (MIT), and adds verified profiles, a GBA-style menu layout, a 2×2
+battle menu, a generic route for any DS ROM, and a GUI.
 
 ## What it supports
 
-OSC only converts **exact, known dumps**, recognised by their SHA-256. Anything else is refused with a clear
-reason (other region, other revision, already converted, modified file…). This is deliberate: every output is
-checked byte for byte against a known result.
+Three levels, chosen automatically from the file you open:
 
-| Game | Accepted dump (SHA-256) | Default output | Status |
+| Level | Which ROMs | What you get | Status |
 |---|---|---|---|
-| Pokémon HeartGold — **French** (`IPKF`) | `ee540ea4eff5268e8b7a85bc63db654c627dd82c25ebe921211870646b25356a` | `crossover-x7` | Partially supported: played on melonDS 1.1 and DeSmuME 0.9.13 (trainer battles, prompts, save/reload) |
-| Pokémon SoulSilver — **French** (`IPGF`) | `bd224ab12e954c6469abcad66415a3dbeda68cebb14f66db4e29f4460f7502ca` | none | **Experimental** only, must be confirmed explicitly |
+| **1. Verified conversion** | HeartGold **French** (exact dump `ee540ea4…`); SoulSilver French (exact dump `bd224ab1…`, experimental) | Everything on the top screen, GBA-style X menu, 2×2 battle menu with a cursor, underlined Yes/No. Output checked byte for byte against a known result | HeartGold FR: partially supported (played on melonDS 1.1 and DeSmuME 0.9.13) |
+| **2. One-screen conversion (`1screenhgss-generic`)** | Any **HeartGold / SoulSilver** in any language (US, EU, JP…), and **romhacks built on them** that keep the original menu and battle code | The 1ScreenHGSS transformation: menus, battles and prompts on the top screen, L+R swaps | Experimental: works on the dumps we have; other languages and hacks need your reports |
+| **3. L+R screen swap (`lr-swap`)** | **Any DS game** built with Nintendo's SDK: Platinum, Diamond/Pearl, Black, White, Black 2, White 2, their romhacks, and non-Pokémon games | Press **L+R** together to show the other screen on top, press again to come back. The game is otherwise unchanged | Experimental: checked in melonDS on Platinum, Black and Black 2 (title screens and intro) |
 
-**English (US/EU) and other languages are not supported yet.** Adding a dump means writing and validating a new
-profile (see `docs/fr/ENGINE.md`, "Ajouter un profil"); contributions and test reports are welcome.
+Levels 2 and 3 have no reference result for your exact file. Instead, the engine converts it twice and checks
+both results are identical, then re-reads the output (header, game code, layer really present). DSi-enhanced
+games (Black, Black 2…) are produced for **DS mode**.
 
-What the default `crossover-x7` output changes:
+Next step (not in this release): automatic screen switching for Platinum, Black and Black 2 (show the bottom screen
+by itself when the bag, party or battle menus are open). The groundwork is done; it needs in-game testing.
+
+What the verified HeartGold FR output (`crossover-x7`) changes:
 
 - X menu in two text columns, GBA style;
 - battle menu as a 2×2 grid (ATTAQUE, SAC, POKéMON, FUITE in the French game) with a triangle cursor;
 - underlined Yes/No prompts;
 - the bottom screen is still reachable: press **L+R together** to swap screens (Pokégear calls, touch-only screens).
-
-Not tested yet: move learning, evolution, double battles, Safari Zone, Bug-Catching Contest and other special modes. See "Known limits".
 
 ## Quick start (Windows)
 
@@ -78,20 +79,22 @@ paths) to `reports\`. An existing file is never overwritten.
 
 ## Known limits
 
-- Only the two French dumps above; everything else is refused.
-- Tested on melonDS 1.1 and DeSmuME 0.9.13 under Windows. Not tested on real hardware or flashcarts.
-- Not tested: move learning, evolution, double battles, Safari Zone, Bug-Catching Contest. Secondary battle
-  menus (second Pokémon in doubles, Safari, Contest) keep a 3×2 drawing with 2×2 navigation.
-- When the battle menu appears, the old menu can flash for 2 frames.
-- Phone calls (Pokégear) are shown on the other screen: press L+R to read them.
-- SoulSilver: experimental, no human playtest yet.
+- Level 3 (`lr-swap`) does not redraw anything: when a game needs the bottom screen (menus, touch controls),
+  press L+R. Touch-only screens still need a touch screen.
+- Level 2 may fail on romhacks that rewrote the menu or battle code; the app then offers level 3.
+- Tested on melonDS 1.1 (and DeSmuME 0.9.13 for HeartGold FR) under Windows. Not tested on real hardware or
+  flashcarts.
+- HeartGold FR verified output: move learning, evolution, double battles, Safari Zone, Bug-Catching Contest not
+  tested; the old battle menu can flash for 2 frames; Pokégear calls are on the other screen (L+R).
+- SoulSilver FR: experimental, no human playtest yet.
 - macOS launcher prepared but never run on a Mac.
 - Engine messages, code comments and the detailed docs (`docs/fr/`) are in French; the app is in English.
 
 ## Security
 
 The code was audited before publication: no network access, no telemetry, no external program launched by the
-app, no overwrite of existing files, no secrets, no ROM or game data in this repository. Details, scope and how to
+app, no overwrite of existing files, no secrets, no ROM or game data in this repository. The code added to ROMs
+runs only inside the emulated game. Details, scope and how to
 report a problem: [SECURITY.md](SECURITY.md).
 
 ## Tests

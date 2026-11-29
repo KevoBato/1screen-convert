@@ -40,6 +40,8 @@ STEPS = {
 
 # ---------------------------------------------------------------------------------------------- codes
 EXPLICATIONS = {
+    "GENERIC_MATCH": "Aucun profil exact pour ce fichier : des sorties génériques expérimentales sont proposées.",
+    "GENERIC_HGSS_FAILED": "La conversion 1ScreenHGSS n'a pas pu s'appliquer à ce fichier : essayez la sortie lr-swap.",
     "GAME_UNKNOWN": "Ce jeu n'est pas reconnu. 1Screen Convert ne convertit que les jeux qu'il connaît exactement.",
     "GAME_UNSUPPORTED": "Ce jeu est identifié, mais il n'est pas pris en charge.",
     "ROM_UNKNOWN": "Le jeu est reconnu, mais ce fichier précis n'a aucun profil vérifié (autre version, ou "

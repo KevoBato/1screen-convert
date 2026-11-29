@@ -37,6 +37,7 @@ from . import compat, pipeline, report
 from .errors import EngineFailure, Refusal, RegistryError
 from .identify import describe, read_rom
 from .registry import Registry, base_output_name
+from .universal import route
 
 # Etapes reelles du pipeline, dans l'ordre ou elles sont enregistrees (contre-verifie par les tests).
 STEPS = (
@@ -58,8 +59,20 @@ STEPS = (
     ("input_unchanged", "ROM d'origine toujours inchangee"),
 )
 STEP_LABELS = dict(STEPS)
+# Voie generique (sans profil exact) : ces controles ont un autre sens, voir _convert_generic.
+GENERIC_STEP_LABELS = {**STEP_LABELS, "profile": "Jeu identifie : voie generique",
+                       "adapter_game": "Couche applicable a ce jeu",
+                       "output_size": "Taille compatible avec une cartouche DS",
+                       "output_sha256": "Seconde conversion identique"}
+
+
+def step_label(check: str, inspection=None) -> str:
+    generic = inspection is not None and inspection.supported and inspection.profile_id is None
+    return (GENERIC_STEP_LABELS if generic else STEP_LABELS)[check]
 
 EXPLANATIONS = {
+    "GENERIC_MATCH": "Aucun profil exact pour ce fichier : des sorties generiques experimentales sont proposees.",
+    "GENERIC_HGSS_FAILED": "La conversion 1ScreenHGSS n'a pas pu s'appliquer a ce fichier : essayez la sortie lr-swap.",
     "GAME_UNKNOWN": "Ce jeu n'est pas reconnu. 1Screen Convert ne convertit que les jeux qu'il connait exactement.",
     "GAME_UNSUPPORTED": "Ce jeu est identifie, mais il n'est pas pris en charge.",
     "ROM_UNKNOWN": "Le jeu est reconnu, mais ce fichier precis n'a aucun profil verifie (autre version, ou "
@@ -194,7 +207,8 @@ def inspect(path: pathlib.Path, registry: Registry | None = None, include_synthe
     """Identifie la ROM et liste les sorties proposees. Ne leve qu'un `Refusal` (lecture ou catalogue)."""
     path = pathlib.Path(path)
     registry = _registry(registry)
-    identity = describe(read_rom(path))
+    data = read_rom(path)
+    identity = describe(data)
     decision = registry.decide(identity)
     # Pris en charge : un profil exact existe (sa sortie par defaut peut etre experimentale).
     supported = decision.profile is not None and decision.code in ("PROFILE_MATCH", "EXPERIMENTAL_NOT_ALLOWED")
@@ -213,6 +227,14 @@ def inspect(path: pathlib.Path, registry: Registry | None = None, include_synthe
                             for o in entry["sorties"])
         else:                       # profil non visible pour l'utilisateur (synthetique) : rien n'est propose
             supported, profile = False, None
+    if not supported and decision.code in route.OFFERED_FOR:
+        plans = route.plans_for(data)               # voie generique : toujours experimentale
+        if plans:
+            outputs = tuple(OutputChoice(p.name, "EXPERIMENTAL", i == 0, True, False, p.demonstrated,
+                                         p.limitations, ()) for i, p in enumerate(plans))
+            return Inspection(path, True, "GENERIC_MATCH", explain("GENERIC_MATCH"), display_text(identity.title),
+                              display_text(identity.game_code, 4), display_text(identity.region), identity.size,
+                              identity.sha256, display_text(identity.title), None, outputs)
     code = "PROFILE_MATCH" if supported else decision.code
     explanation = ("Jeu pris en charge : choisissez une sortie." if supported else explain(decision.code))
     return Inspection(path, bool(supported), code, explanation, display_text(identity.title),
@@ -366,6 +388,85 @@ def _bind(job: pipeline.Conversion, inspection: Inspection, choice: OutputChoice
         raise Refusal("OUTPUT_CHANGED_SINCE_INSPECTION", explain("OUTPUT_CHANGED_SINCE_INSPECTION"))
 
 
+def _generic_fail(job: pipeline.Conversion, check: str, detail: str = "", code: str = "VERIFY_FAILED"):
+    job.failed(check, detail)
+    return EngineFailure(code, explain(code))
+
+
+def _convert_generic(job: pipeline.Conversion, inspection: Inspection, name: str, target: pathlib.Path) -> None:
+    """Voie generique (ROM sans profil exact) : memes 16 controles, dans le meme ordre.
+
+    Sans empreinte de reference, `output_sha256` exige qu'une SECONDE conversion des memes octets donne un
+    resultat identique, et `output_size` que la sortie tienne dans une cartouche DS (512 Mio).
+    """
+    import importlib.metadata
+
+    from . import vendor
+    job.passed("output_path", target.name)
+    data = read_rom(inspection.path)
+    job.identity = describe(data)
+    if job.identity.sha256 != inspection.sha256:
+        job.failed("profile", "ROM modifiee depuis l'analyse")
+        raise Refusal("INPUT_CHANGED_SINCE_INSPECTION", explain("INPUT_CHANGED_SINCE_INSPECTION"))
+    job.passed("profile", f"voie generique : {name}")
+    if name not in [p.name for p in route.plans_for(data)]:
+        job.failed("adapter_game", name)
+        raise Refusal("OUTPUT_NOT_OFFERED", explain("OUTPUT_NOT_OFFERED"))
+    job.passed("adapter_game", name)
+    try:
+        job.versions = {"ndspy": importlib.metadata.version("ndspy")}
+    except importlib.metadata.PackageNotFoundError as exc:
+        raise _generic_fail(job, "preflight", "ndspy absent", "ENGINE_VERSION_MISMATCH") from exc
+    if name == route.GENERIC_HGSS:
+        vendor.verify()
+    job.passed("preflight", ", ".join(f"{k} {v}" for k, v in job.versions.items()))
+    job.notify("transform", "en_cours", "")
+    try:
+        out = route.convert(data, name)
+    except route.swap.Unsupported as exc:
+        job.failed("transform", exc.code)
+        raise Refusal("OUTPUT_NOT_OFFERED", explain("OUTPUT_NOT_OFFERED")) from exc
+    job.passed("transform", f"{len(out)} octets")
+    job.trace.append({"stage": name, "sha256": route.sha256(out), "size": len(out)})
+    if not route.layer_present(out, name):
+        raise _generic_fail(job, "stage_trace", "couche absente de la sortie")
+    job.passed("stage_trace", "couche relue dans la sortie")
+    job.passed("no_degradation")
+    if out == data:
+        raise _generic_fail(job, "output_differs_from_input")
+    job.passed("output_differs_from_input")
+    if not route.header_crc_ok(out):
+        raise _generic_fail(job, "output_header", "CRC d'en-tete")
+    job.passed("output_header")
+    if out[12:16] != data[12:16]:
+        raise _generic_fail(job, "output_game_code")
+    job.passed("output_game_code", out[12:16].decode("ascii", "replace"))
+    if len(out) > route.MAX_CAPACITY:
+        raise _generic_fail(job, "output_size", str(len(out)))
+    job.passed("output_size", f"{len(out)} octets (<= 512 Mio)")
+    digest = route.sha256(out)
+    if route.sha256(route.convert(data, name)) != digest:
+        raise _generic_fail(job, "output_sha256", "seconde conversion differente")
+    job.passed("output_sha256", f"{digest} (seconde conversion identique)")
+
+    def staged(temp: pathlib.Path) -> None:
+        if _sha256(temp) != digest:
+            raise _generic_fail(job, "output_staged")
+        job.passed("output_staged")
+        if _sha256(inspection.path) != inspection.sha256:
+            raise _generic_fail(job, "input_unchanged_before_publication")
+        job.passed("input_unchanged_before_publication")
+    job.published = pipeline.publish(out, target, staged)
+    job.output_state = pipeline.OUTPUT_PUBLISHED
+    job.output_identity = describe(target.read_bytes())
+    if job.output_identity.sha256 != digest:
+        raise _generic_fail(job, "output_on_disk")
+    job.passed("output_on_disk")
+    if _sha256(inspection.path) != inspection.sha256:
+        raise _generic_fail(job, "input_unchanged")
+    job.passed("input_unchanged")
+
+
 def run(inspection: Inspection, output: str, directory: pathlib.Path, name: str, *,
         experimental_confirmed: bool = False, listener: Callable | None = None,
         cancel: threading.Event | None = None, registry: Registry | None = None,
@@ -391,7 +492,7 @@ def run(inspection: Inspection, output: str, directory: pathlib.Path, name: str,
             raise Refusal("DEST_NOT_WRITABLE", explain("DEST_NOT_WRITABLE")) from exc
 
         def listen(check, state, detail):
-            if check == "profile" and state == "ok":
+            if check == "profile" and state == "ok" and inspection.profile_id is not None:
                 _bind(job, inspection, choice)
             if listener is not None:
                 listener(check, state, detail)
@@ -400,8 +501,12 @@ def run(inspection: Inspection, output: str, directory: pathlib.Path, name: str,
         job.listener = listen
         variant = None if choice.default else choice.name
         try:
-            pipeline.convert(job, registry, output_root=target.parent,
-                             allow_experimental=choice.experimental and experimental_confirmed, variant=variant)
+            if inspection.profile_id is None and choice.name in route.NAMES:
+                _convert_generic(job, inspection, choice.name, target)
+            else:
+                pipeline.convert(job, registry, output_root=target.parent,
+                                 allow_experimental=choice.experimental and experimental_confirmed,
+                                 variant=variant)
         finally:
             cleaned.extend(_remove_new_temp_files(target.parent, target.name, before))
     except (Refusal, EngineFailure) as exc:
@@ -415,7 +520,8 @@ def run(inspection: Inspection, output: str, directory: pathlib.Path, name: str,
             digest = _sha256(job.output_path)
         except OSError:
             digest = None
-        expected = job.decision.profile.output_sha256 or job.output_identity.sha256
+        expected = (job.decision.profile.output_sha256 if job.decision is not None and job.decision.profile
+                    else None) or job.output_identity.sha256
         verified = digest is not None and digest == expected == job.output_identity.sha256
         if not verified:
             pipeline.withdraw(job)

@@ -644,7 +644,7 @@ class RomConvertView:
         ty = y_mid + art_h / 2 + px(22)
         for cx, title, text in ((x0 + bw / 2, "Your game", "Two screens: action on top, menus below."),
                                 (xa + aw / 2, "After conversion",
-                                 "Everything on one screen, menus included. The bottom screen is still one L+R away.")):
+                                 m.after_caption)):
             half = px(95)
             cx = min(max(cx, half + px(10)), w - half - px(10))      # la legende reste dans la carte
             cv.create_text(cx, ty, text=title, font=self.f["btn"], fill=COL["ink1"])
@@ -956,7 +956,7 @@ class RomConvertView:
         for wdg in self.feat.winfo_children():
             wdg.destroy()
         if not m.features and m.screen == "home":
-            self._label(self.feat, text="HeartGold and SoulSilver (French versions) are recognised. Compatibility "
+            self._label(self.feat, text="Any DS game: HeartGold and SoulSilver (FR) are fully verified, other games get experimental outputs. Compatibility "
                                         "appears here after analysis.", font="small", fg="ink2",
                         wraplength=px(240)).grid(row=0, column=0, columnspan=2, sticky="w")
         for r, (kind, text) in enumerate(m.features):

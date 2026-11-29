@@ -198,7 +198,7 @@ class Screens(AppCase):
         self.assertIn("expérimentale", text)
         self.assertNotIn("validée pour", text.replace("non validée pour", ""))
         self.assertIn("GPL-3.0-or-later", info["licence"])
-        self.assertIn("2.0", info["version"])
+        self.assertIn("2.1", info["version"])
 
 
 class FinalReview(unittest.TestCase):
@@ -243,14 +243,14 @@ class FinalReview(unittest.TestCase):
         self.assertEqual(textes.statut_court("PARTIALLY_SUPPORTED"), "Partielle")
         self.assertEqual(textes.statut_court("EXPERIMENTAL"), "Expérimentale")
 
-    def test_version_label_is_rc2_everywhere(self):
+    def test_version_label_is_the_same_everywhere(self):
         from osc.app import APP_VERSION, CANDIDATE_ID, version_line
-        self.assertEqual((APP_VERSION, CANDIDATE_ID), ("2.0.0-rc.2", "OSC-V2-RC2"))
-        self.assertIn("2.0.0-rc.2", version_line())
+        self.assertEqual((APP_VERSION, CANDIDATE_ID), ("2.1.0-rc.1", "OSC-V2-1-RC1"))
+        self.assertIn("2.1.0-rc.1", version_line())
         self.assertIn("pre-version publique", version_line())
         info = pr.Presenter.informations()
-        self.assertIn("2.0.0-rc.2", info["version"])
-        self.assertIn("non publiée", info["version"])
+        self.assertIn("2.1.0-rc.1", info["version"])
+        self.assertIn("pré-version publique", info["version"])
 
 
 class OutputSummary(AppCase):

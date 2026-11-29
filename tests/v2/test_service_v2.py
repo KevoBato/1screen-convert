@@ -221,7 +221,7 @@ class Texts(unittest.TestCase):
         # Les 42 explications de MACRO-03 restent exactes : aucune n'a ete reecrite.
         self.assertEqual(service.explain("OUTPUT_EXISTS"),
                          "Un fichier porte deja ce nom : il ne sera jamais ecrase. Choisissez un autre nom.")
-        self.assertEqual(len(service.EXPLANATIONS), 42 + 5 + 4)
+        self.assertEqual(len(service.EXPLANATIONS), 42 + 5 + 4 + 2)      # MULTI-JEUX : GENERIC_MATCH, GENERIC_HGSS_FAILED
 
     def test_all_documented_reserved_names_are_refused(self):
         for name in ("CON .nds", "NUL .nds", "AUX..nds", "COM0.nds", "LPT0.nds", "COM¹.nds", "LPT³.nds",

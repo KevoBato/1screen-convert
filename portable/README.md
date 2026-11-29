@@ -3,18 +3,19 @@
 1Screen Convert turns **your own** Nintendo DS dump into a copy that plays on **one screen**. The original
 file is never modified: the result is a new file. (Guide en français : `LISEZMOI.md`.)
 
-> **Public pre-release 2.0.0-rc.2** (`OSC-V2-RC2`). Played in emulators, not yet tested by many players.
+> **Public pre-release 2.1.0-rc.1** (`OSC-V2-1-RC1`). Played in emulators, not yet tested by many players.
 > Keep a copy of your saves.
 
-## Supported dumps
+## Supported games
 
-| Game | Exact file | Default output | Other outputs |
-|---|---|---|---|
-| Pokémon HeartGold (French) | one exact dump, recognised by its SHA-256 | `crossover-x7` | historical 1ScreenHGSS output, several **experimental** variants |
-| Pokémon SoulSilver (French) | one exact dump, recognised by its SHA-256 | none | **EXPERIMENTAL** only, must be confirmed explicitly |
+| Level | ROMs | Result |
+|---|---|---|
+| Verified | Pokémon HeartGold (French), one exact dump; SoulSilver (French), experimental | Everything on the top screen, GBA-style menus, 2×2 battle menu |
+| One-screen (`1screenhgss-generic`) | HeartGold / SoulSilver in any language, and romhacks built on them | Menus and battles on the top screen (1ScreenHGSS), experimental |
+| L+R swap (`lr-swap`) | Any other DS game: Platinum, Black, Black 2, romhacks, non-Pokémon games | L+R shows the other screen, experimental |
 
-Output by output details: `COMPATIBILITE.md` (French). **Any other file is refused** with an explanation (other
-language, other revision, other game, modified or already converted file). This is by design, not a bug.
+The app picks the best level automatically. Experimental outputs need the confirmation box. Output details for the
+verified games: `COMPATIBILITE.md` (French). Unreadable files and already converted ROMs are refused.
 
 ## Requirements
 

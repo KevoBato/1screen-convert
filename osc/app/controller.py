@@ -203,7 +203,7 @@ class Controller:
                 if check in self.steps:
                     self.steps[check] = state
                     if state != "en_cours":
-                        self.log(f"[{SYMBOLS.get(state, '?')}] {service.STEP_LABELS[check]}")
+                        self.log(f"[{SYMBOLS.get(state, '?')}] {service.step_label(check, self.inspection)}")
                 if check == "preflight" and state == "ok":
                     self.steps["transform"] = "en_cours"
                 if check in ("no_degradation", "stage_trace") and self.steps.get("transform") == "en_cours":
@@ -284,7 +284,7 @@ class Controller:
 
     def status_text(self) -> str:
         if self.state == "EN_COURS":
-            current = next((service.STEP_LABELS[n] for n, s in self.steps.items() if s == "en_cours"), None)
+            current = next((service.step_label(n, self.inspection) for n, s in self.steps.items() if s == "en_cours"), None)
             return f"Conversion en cours : {current or 'controle suivant'}"
         if self.state == "TERMINEE":
             return f"Termine : {self.result.output_path.name} (verifiee)"

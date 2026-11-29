@@ -27,6 +27,9 @@ CONVERTED, REFUSED, FAILED = "CONVERTED", "REFUSED", "FAILED"
 PRODUCT_NOTICE = "Validation globale du produit : NO."
 
 
+GENERIC_NAMES = ("1screenhgss-generic", "lr-swap")      # osc.universal.route.NAMES
+
+
 def ui_notice(profile) -> str:
     if profile is None:
         return f"Aucune interface produite. {PRODUCT_NOTICE}"
@@ -70,7 +73,13 @@ def build(job: Conversion, outcome: str, error=None) -> dict:
         "patch_log": list(job.log),
         "output": None,
         "ui_notice": ui_notice(profile),
+        "generic_output": None,
     }
+    generic = next((s["stage"] for s in job.trace if isinstance(s, dict) and s.get("stage") in GENERIC_NAMES), None)
+    if profile is None and generic is not None:
+        report["generic_output"] = generic
+        report["ui_notice"] = (f"Sortie generique {generic} : EXPERIMENTALE, sans empreinte de reference "
+                               f"(seconde conversion identique). {PRODUCT_NOTICE}")
     if profile:
         report["profile"] = {
             "id": profile.id, "game": profile.game, "adapter": profile.adapter,
@@ -99,6 +108,8 @@ def render_text(report: dict) -> str:
     lines.append(f"Statut  : {compat['status']}")
     if report["profile"] and report["profile"].get("variant"):
         lines.append(f"Choix   : {report['profile']['variant']}")
+    if report.get("generic_output"):
+        lines.append(f"Choix   : {report['generic_output']} (voie generique, EXPERIMENTALE)")
     if compat["reason"]:
         lines.append(f"Motif   : {compat['reason']}")
     if report["versions"]:
