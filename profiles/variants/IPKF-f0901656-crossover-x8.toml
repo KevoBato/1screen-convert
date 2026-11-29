@@ -1,0 +1,41 @@
+# Variante du profil IPKF-f0901656 : x7, plus l'affichage automatique du texte des appels du Pokegear.
+# Jamais active par defaut : il faut --experimental et --variant crossover-x8. x7 reste la sortie par defaut.
+schema = 1
+id = "crossover-x8"
+profile = "IPKF-f0901656"
+status = "EXPERIMENTAL"
+input_sha256 = "ee540ea4eff5268e8b7a85bc63db654c627dd82c25ebe921211870646b25356a"
+
+demonstrated = [
+  "Sortie identique a l'octet pres a la ROM du POC POKEGEAR_AUTO_SWAP_POC (0ca8aed6...), qualifiee sur melonDS 1.1 A0 seulement",
+  "A0 : appel entrant du Pr Orme, appels a Maman et au Prof. Chen, dialogue visible sans L+R, choix visibles, retour a la liste (A1 a A12)",
+  "A0 : liste, carte, radio, configuration, changements d'onglet, fermeture et reouverture sans bascule parasite (N1 a N10)",
+  "A0 : L+R respecte jusqu'a l'etape suivante de l'appel (politique D1 a D5)",
+]
+
+limitations = [
+  "DeSmuME D0 non execute : chargement, affichage, sauvegarde et reprise non demontres sur DeSmuME.",
+  "Lecture de structures du Pokegear observees en memoire (+0x70, +0x88, +0xD68), non prouvees par le code.",
+  "Appels de dresseurs, appels scriptes plus loin dans l'aventure et appel recu sur un autre onglet non testes.",
+  "Remise a zero douce pendant un appel non testee.",
+  "Liee a la charge utile 1ScreenHGSS v36 et a la sortie x7 exacte : toute autre base est refusee.",
+  "Compatibilite d'une meme sauvegarde entre x8, x7 et la sortie historique non constatee.",
+  "Toutes les limites de crossover-x7 s'appliquent, sauf l'appel du Pokegear sans bascule automatique.",
+  "Valable uniquement pour cette empreinte d'entree.",
+]
+
+[transform]
+ui_layer = "gba-compact-grid"
+resource_set = "xmenu-no-band"
+code_patch_set = "battle-grid-2x2"
+resident_patch_set = "pokegear-phone-swap"
+
+[output]
+size = 127474888
+sha256 = "0ca8aed6b8c3c6f38e26575a03769a23a0b7da64f375cdbac82ea7df324043e8"
+
+[ui]
+layer = "osc-gba-compact-grid"
+stage = "prototype"
+crossover_gba_hgss = "STARTED"
+validated = false

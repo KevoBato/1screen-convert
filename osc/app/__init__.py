@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rob.nvr
+"""Application locale 1Screen Convert (MACRO-03, prototype ; MACRO-04, candidate V2) : fenetre tkinter et mode sans fenetre.
+
+Elle n'ajoute aucune regle de conversion : tout passe par `osc.service`, donc par le pipeline du CLI.
+Prototype non valide par un essai humain ; l'ergonomie n'est pas declaree validee.
+
+UXUI-FINAL-REVIEW : libelle provisoire 2.0.0-rc.2 (decision utilisateur).
+Identifiant EXPERIMENTAL de la candidate : il ne correspond a aucune etiquette (tag) Git ni a aucune version
+officielle. La version du moteur (`osc.__version__`) est inchangee : la fixer revient a l'integration.
+"""
+
+APP_NAME = "1Screen Convert"
+APP_VERSION = "2.0.0-rc.2"
+CANDIDATE_ID = "OSC-V2-RC2"
+
+
+def version_line() -> str:
+    from .. import __version__
+    return f"{APP_NAME} {APP_VERSION} ({CANDIDATE_ID}, pre-version publique), moteur OSC {__version__}"

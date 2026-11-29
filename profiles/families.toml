@@ -1,0 +1,75 @@
+# Familles de jeux : elles expliquent un refus et n'autorisent jamais une conversion.
+# basis = DOCUMENTED : affirme par la documentation de 1ScreenHGSS.
+# basis = INFERRED : code de jeu renseigne de memoire, aucune ROM n'a ete observee.
+
+[[family]]
+prefix = "IPK"
+name = "Pokemon HeartGold"
+engine = "gen4-hgss"
+status = "UNKNOWN"
+basis = "DOCUMENTED"
+note = "Seul un dump verifie par empreinte peut etre converti."
+
+[[family]]
+prefix = "IPG"
+name = "Pokemon SoulSilver"
+engine = "gen4-hgss"
+status = "UNKNOWN"
+basis = "DOCUMENTED"
+note = "Seul le dump IPGF-ba78f6ff a un profil, EXPERIMENTAL (MACRO-07) : tout autre dump est refuse."
+
+[[family]]
+prefix = "ADA"
+name = "Pokemon Diamant"
+engine = "gen4-dp"
+status = "UNSUPPORTED"
+basis = "INFERRED"
+note = "Code et overlays differents de HGSS."
+
+[[family]]
+prefix = "APA"
+name = "Pokemon Perle"
+engine = "gen4-dp"
+status = "UNSUPPORTED"
+basis = "INFERRED"
+note = "Code et overlays differents de HGSS."
+
+[[family]]
+prefix = "CPU"
+name = "Pokemon Platine"
+engine = "gen4-pt"
+status = "UNSUPPORTED"
+basis = "INFERRED"
+note = "Code et overlays differents de HGSS."
+
+[[family]]
+prefix = "IRB"
+name = "Pokemon Noir"
+engine = "gen5-bw"
+status = "UNSUPPORTED"
+basis = "INFERRED"
+note = "Moteur Gen 5 non etudie."
+
+[[family]]
+prefix = "IRA"
+name = "Pokemon Blanc"
+engine = "gen5-bw"
+status = "UNSUPPORTED"
+basis = "INFERRED"
+note = "Moteur Gen 5 non etudie."
+
+[[family]]
+prefix = "IRE"
+name = "Pokemon Noir 2"
+engine = "gen5-b2w2"
+status = "UNSUPPORTED"
+basis = "INFERRED"
+note = "Moteur Gen 5 non etudie."
+
+[[family]]
+prefix = "IRD"
+name = "Pokemon Blanc 2"
+engine = "gen5-b2w2"
+status = "UNSUPPORTED"
+basis = "INFERRED"
+note = "Moteur Gen 5 non etudie."

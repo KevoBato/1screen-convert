@@ -1,0 +1,14 @@
+# Variante de la fixture synthetique : autre etiquette. Aucune compatibilite de jeu.
+schema = 1
+id = "synth-beta"
+profile = "SYNTH-OSCZ-a39d4af8"
+status = "EXPERIMENTAL"
+input_sha256 = "a39d4af884d3a0c5a63932a2b6c87952e06b800ab51fb262d45b79c39d2b5b0e"
+limitations = ["Fixture synthetique."]
+
+[transform]
+tag = "beta"
+
+[output]
+size = 32768
+sha256 = "9cac27954cfe3a633f9939f0cac6ca2cf7aa527c937d0ead013d32b2202cc35c"

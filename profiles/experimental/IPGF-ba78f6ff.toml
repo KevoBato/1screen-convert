@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rob.nvr
+# SoulSilver FR, dump IPGF-ba78f6ff : profil EXPERIMENTAL. Jamais converti sans demande explicite
+# (--experimental, ou case de confirmation de l'application). L'adaptateur hgss_ss_1screen est experimental :
+# le registre refuse tout autre statut pour ce profil (garde G1). Aucune donnee de jeu ici : des empreintes.
+schema = 1
+id = "IPGF-ba78f6ff"
+status = "EXPERIMENTAL"
+family = "gen4-hgss"
+
+demonstrated = [
+  "Demarrage, introduction et saisie du nom",
+  "Menu X apres le dialogue avec la mere (Sac, Dresseur, Options, Pokemon, Pokematos)",
+  "Choix du starter et ecrans normalement tactiles pilotes aux boutons",
+  "Deplacements, transitions de carte et PNJ",
+  "Premier combat sauvage gagne",
+  "Sauvegardes et reprises",
+]
+
+limitations = [
+  "EXPERIMENTAL : SoulSilver FR n'est pas pris en charge officiellement.",
+  "Observe seulement sur melonDS 1.1, ecran du haut seul, touches postees par un banc automatique : aucun joueur humain.",
+  "Non teste : combat de dresseur, capture, fuite, objets en combat, Centre Pokemon, Boutique.",
+  "Non teste : Carte, Radio et appels du Pokematos ; sessions de 20 minutes et plus ; DeSmuME ; materiel reel.",
+  "Retourner la Carte Dresseur exige le stylet.",
+  "Ce dump differe de celui teste par l'auteur de 1ScreenHGSS.",
+]
+
+[[validations]]
+id = "MACRO07-PROGRESSION"
+date = "2026-11-26"
+result = "PASS_LIMITED"
+environment = "melonDS 1.1, banc A0 resident, ecran du haut seul, PC Windows"
+reserves = ["Touches postees par un banc, aucun essai humain.", "Parcours jusqu'a la Route 29 seulement."]
+
+[rom]
+game = "Pokemon Version Argent SoulSilver (France)"
+game_code = "IPGF"
+language = "fr"
+size = 134217728
+sha1 = "ba78f6fff3fc1e32aff8fcc4707a2da1ec996f7c"
+sha256 = "bd224ab12e954c6469abcad66415a3dbeda68cebb14f66db4e29f4460f7502ca"
+
+[transform]
+adapter = "hgss_ss_1screen"
+upstream_version = "0.3"
+payload_version = 36
+ndspy_version = "4.2.0"
+theme = "soulsilver"
+auto_battle = true
+allowed_degradations = []
+
+[output]
+size = 127410376
+sha256 = "13faa035c9810b640b3cdce1b29d45b1d7eca6919c028d2f01a8bb319c036c5e"

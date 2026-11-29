@@ -1,0 +1,27 @@
+# FIXTURE SYNTHETIQUE OSC (MACRO-02) : ce n'est pas un jeu, et ce profil n'autorise aucun jeu.
+# Charge seulement par les tests, avec Registry.load(..., allow_synthetic=True), apres
+# osc.adapters.synthetic_demo.install(). Le catalogue livre (profiles/) le refuserait.
+schema = 1
+id = "SYNTH-OSCZ-a39d4af8"
+status = "EXPERIMENTAL"
+family = "synthetique"
+synthetic = true
+
+limitations = ["Fixture synthetique fabriquee par OSC : aucune compatibilite de jeu, aucun gameplay."]
+
+[rom]
+game = "Fixture synthetique OSC (pas un jeu)"
+game_code = "OSCZ"
+language = "aucune"
+size = 32768
+sha1 = "a6b6fb53c22196476a07b2cc74b57899d9ed5597"
+sha256 = "a39d4af884d3a0c5a63932a2b6c87952e06b800ab51fb262d45b79c39d2b5b0e"
+
+[transform]
+adapter = "synthetic_demo"
+fixture_version = 1
+tag = "alpha"
+
+[output]
+size = 32768
+sha256 = "b3d315bbed1106f36987149a7b629e734306a1b58deb804d3899e8c9fda17a4f"

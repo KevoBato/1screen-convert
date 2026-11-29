@@ -1,0 +1,26 @@
+# Variante du profil IPKF-f0901656 : le menu X crossover, en donnees seules.
+# Jamais active par defaut : il faut --experimental et --variant crossover-x1.
+schema = 1
+id = "crossover-x1"
+profile = "IPKF-f0901656"
+status = "EXPERIMENTAL"
+input_sha256 = "ee540ea4eff5268e8b7a85bc63db654c627dd82c25ebe921211870646b25356a"
+
+limitations = [
+  "Interface non validee visuellement.",
+  "Seuls le menu X, le cadre et les palettes des panneaux changent.",
+  "Valable uniquement pour cette empreinte d'entree.",
+]
+
+[transform]
+ui_layer = "crossover-x1"
+
+[output]
+size = 127410376
+sha256 = "ec8ccb5b7427a42d620183d152c9eb2a95706c5643ffedb60b9bb600de7608ea"
+
+[ui]
+layer = "osc-crossover-x1"
+stage = "first-surface"
+crossover_gba_hgss = "STARTED"
+validated = false

@@ -1,0 +1,29 @@
+# Variante du profil IPKF-f0901656 : menu X GBA compact, sans bande basse ni fleche.
+# Jamais active par defaut : il faut --experimental et --variant crossover-x4.
+schema = 1
+id = "crossover-x4"
+profile = "IPKF-f0901656"
+status = "EXPERIMENTAL"
+input_sha256 = "ee540ea4eff5268e8b7a85bc63db654c627dd82c25ebe921211870646b25356a"
+
+limitations = [
+  "Interface non validee visuellement.",
+  "Prototype non essaye en emulateur : ni le menu texte ni le retrait de la bande ne sont constates en jeu.",
+  "Le menu X, le cadre et les palettes des panneaux changent ; les listes gardent leurs bandes.",
+  "Les membres 13 et 64 de a/0/1/4 sont remplaces sur place, sur empreinte exacte.",
+  "Valable uniquement pour cette empreinte d'entree.",
+]
+
+[transform]
+ui_layer = "gba-compact"
+resource_set = "xmenu-no-band"
+
+[output]
+size = 127410376
+sha256 = "843ac4c895d988a739c2378242abc9508217c18ac79ba8d3a1bc0f7487d88a5b"
+
+[ui]
+layer = "osc-gba-compact"
+stage = "prototype"
+crossover_gba_hgss = "STARTED"
+validated = false

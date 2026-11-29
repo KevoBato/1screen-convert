@@ -1,0 +1,51 @@
+# Aucune donnee privee ni sortie generee dans Git.
+
+# ROM et images de jeu
+*.nds
+*.srl
+*.dsi
+*.ids
+*.app
+*.gba
+*.3ds
+*.cia
+
+# Sauvegardes et etats d'emulateur
+*.sav
+*.dsv
+*.bak
+*.mln
+*.ml[0-9]
+
+# Archives et captures
+*.zip
+*.7z
+*.rar
+*.gz
+*.tar
+*.png
+*.jpg
+*.jpeg
+*.bmp
+*.gif
+*.mp4
+*.mkv
+*.avi
+
+# Sorties du moteur
+/out/
+/reports/
+# Donnees locales de l'application (preferences et rapports, MACRO-04)
+/donnees-locales/
+
+# Secrets et environnement
+.env
+.env.*
+*.pem
+*.key
+*.toml.local
+
+# Python
+__pycache__/
+*.pyc
+.venv/

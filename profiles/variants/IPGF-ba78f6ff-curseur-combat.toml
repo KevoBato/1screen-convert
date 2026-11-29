@@ -1,0 +1,41 @@
+# Variante EXPERIMENTALE du profil SoulSilver IPGF-ba78f6ff : correctif AN-04 de la charge utile du hook.
+# Jamais par defaut : la sortie par defaut de SoulSilver reste 13faa035 (profil inchange).
+# Au premier tour d'un combat, le jeu ouvre le menu avec son curseur inactif ; la premiere touche ne fait que
+# l'activer. L'amont surlignait pourtant ATTAQUE. Ici, aucune option n'est surlignee tant que le jeu n'a pas de
+# curseur : le premier appui fait apparaitre la bande, comme l'ecran tactile d'origine.
+schema = 1
+id = "curseur-combat"
+profile = "IPGF-ba78f6ff"
+status = "EXPERIMENTAL"
+input_sha256 = "bd224ab12e954c6469abcad66415a3dbeda68cebb14f66db4e29f4460f7502ca"
+
+demonstrated = [
+  "Menu de combat sans bande a l'ouverture du premier tour : 14 combats sur 14 (melonDS 1.1, banc A0, AN04-FIX)",
+  "Premier appui (bas, haut, A ou B) : la bande apparait sur ATTAQUE ; second appui : deplacement (11 essais controles)",
+  "Comportement du jeu inchange, vu de l'ecran du bas par L+R : curseur absent, puis active au premier appui",
+  "Sac en combat et retour, tours suivants, lancers de Poke Ball, changement de Pokemon aller et retour",
+  "Menu X et Oui/Non du terrain inchanges (Oui/Non identique au pixel pres a la sortie 13faa035)",
+]
+
+limitations = [
+  "EXPERIMENTAL : SoulSilver FR n'est pas pris en charge officiellement ; cette variante ne l'est pas non plus.",
+  "Empreinte de sortie confirmee le 2026-11-27 par une conversion complete du dump IPGF-ba78f6ff avec cette variante (15 controles, aucune degradation) : identique octet par octet a la sortie de laboratoire jouee en AN04-FIX.",
+  "Observe seulement sur melonDS 1.1, ecran du haut seul, touches postees par un banc automatique : aucun joueur humain.",
+  "Non testes avec ce correctif : ecran de surnom apres une capture reussie, Safari, Concours, Parc des Amis, combat double, evolution.",
+  "La regle du jeu est inchangee : la premiere touche d'un combat active toujours le curseur sans le deplacer ; elle se voit desormais.",
+  "Valable uniquement pour cette empreinte d'entree et la charge utile 1ScreenHGSS v36.",
+]
+
+[transform]
+hook_patch_set = "battle-cursor-shown"
+
+[output]
+size = 127410376
+sha256 = "7f9a6ef47ca53fcf319c4ef6bfe67762bc4224f7c7135dcf1de70325f75c7206"
+
+[[validations]]
+id = "AN04-FIX"
+date = "2026-11-27"
+result = "PASS_LIMITED"
+environment = "melonDS 1.1, banc A0 instrumente, ecran du haut seul, PC Windows ; sortie de laboratoire 7f9a6ef4"
+reserves = ["Touches postees par un banc, aucun essai humain.", "Essais joues sur la sortie de laboratoire, identique octet par octet a la conversion complete du 2026-11-27."]

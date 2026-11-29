@@ -1,0 +1,32 @@
+# Variante du profil IPKF-f0901656 : menu X GBA compact en 160 x 80 px.
+# Son menu X est repris tel quel par crossover-x7, la variante par defaut.
+# Reste experimentale : il faut --experimental et --variant crossover-x5.
+schema = 1
+id = "crossover-x5"
+profile = "IPKF-f0901656"
+status = "EXPERIMENTAL"
+input_sha256 = "ee540ea4eff5268e8b7a85bc63db654c627dd82c25ebe921211870646b25356a"
+
+limitations = [
+  "Menu X qualifie PASS_LIMITED en jeu (FT-M04-ART-V1-C3, melonDS 1.1 A0 et DeSmuME 0.9.13 D0) et valide esthetiquement par l'utilisateur (FT-M04-ART-V1-C5).",
+  "Largeur de 160 px retenue ; le menu de combat garde la bande d'origine.",
+  "Dispositions speciales du menu X, PARTIR, TCHAT et LOG non testees.",
+  "Le menu X, le cadre et les palettes des panneaux changent ; les listes gardent leurs bandes.",
+  "Les membres 13 et 64 de a/0/1/4 sont remplaces sur place, sur empreinte exacte.",
+  "Valable uniquement pour cette empreinte d'entree.",
+]
+
+[transform]
+ui_layer = "gba-compact-160"
+resource_set = "xmenu-no-band"
+
+[output]
+size = 127410376
+sha256 = "e06fd3691a93e8a71c321ef790e5124c9eff86a63558d322dac2f0b92591bb1c"
+
+[ui]
+layer = "osc-gba-compact-160"
+stage = "qualified"
+crossover_gba_hgss = "STARTED"
+aesthetic_validation = "VALIDATED_BY_USER"
+technical_qualification = "PASS_LIMITED"

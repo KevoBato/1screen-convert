@@ -1,0 +1,36 @@
+# Security
+
+## Audit before publication (2026-11-29)
+
+The whole repository was reviewed before this pre-release (`2.0.0-rc.2`): an automated scan for secrets, sensitive
+files and dangerous code patterns, then a manual review of every entry point. **Result: no vulnerability found,
+nothing malicious, nothing that phones home.**
+
+What the software does and does not do:
+
+| Check | Result |
+|---|---|
+| Network access | **None.** No socket, HTTP, update check or telemetry anywhere in the app or the engine. A test fails if one appears. |
+| Running other programs | **None from the app.** No `subprocess`, `eval` or `exec` in the application (enforced by tests). The only `subprocess` call is an optional `git` query in `osc/provenance.py`, used only when the engine folder is its own Git checkout, to put the commit in reports. On Windows, "Open folder" / "Report" use `os.startfile` on a folder or report the app itself produced. |
+| Your original ROM | Opened **read-only**, re-hashed before and after conversion. Files over 512 MiB are refused. |
+| Writing files | Only a **new** `.nds` file in the folder you choose, plus reports and preferences. File names are validated (no `..`, separators, reserved Windows names; must end in `.nds`); the output path must stay inside the chosen folder; an existing file is **never overwritten**; on error or cancel, partial and temporary files are removed. Save files (`.sav`) are never touched. |
+| Untrusted input | Profiles are parsed with `tomllib`, preferences with `json`; no `pickle`, no `yaml`, no dynamic code. A ROM is only transformed if its SHA-256 matches a known profile, and the output is published only if its SHA-256 matches the expected result. |
+| Secrets and personal data | None in the code or history. Reports contain file names and hashes, never absolute paths. |
+| Launchers | `1Screen-Convert.cmd` calls Windows tools by absolute path (`%SystemRoot%\System32\…`), never searches the current folder, ignores the Microsoft Store `python` alias, and starts Python with `-B -I` (isolated mode). `1Screen-Convert.command` (macOS) looks for Python 3.12+ on `PATH` and also uses `-B -I`. Nothing is installed; registry and `PATH` are not modified. |
+| Windows drag and drop | `osc/app/dnd_windows.py` uses `ctypes` to receive dropped file names (sized buffers, at most 16 files); dropped files are only inspected, never executed. |
+| Dependencies | One: `ndspy==4.2.0` (PyPI, by RoadrunnerWMC, GPLv3+, published since 2019). Standard library otherwise. |
+| Binary blobs | `third_party/1screenhgss/onescreen/payload/hook.bin` is the unmodified ARM hook from 1ScreenHGSS 0.3 (MIT), checked against `third_party/1screenhgss/MANIFEST.sha256` before every conversion. `osc/resident/pokegear_phone_swap/phone_swap.bin` is built from `phone_swap.s` in the same folder (see its `BUILD.md` and `MANIFEST.sha256`). Both only run **inside the emulated game**, never on your computer. |
+| ROMs and game data | **None** in this repository (`.nds`, saves, screenshots and archives are git-ignored). Tests use synthetic ROMs. |
+
+Notes from the review (no action required):
+
+- SHA-1 appears next to SHA-256 only to identify dumps (as in No-Intro lists), not for security.
+- Development-only emulator test harnesses were left out of the public repository.
+
+Limits: this review covers this repository at the published commit. It is not a guarantee of absence of bugs; the
+GPL "no warranty" clause applies. Always keep a copy of your saves.
+
+## Reporting a problem
+
+If you find a security issue, please open a GitHub issue **without** attaching ROMs, saves or personal paths, or
+use GitHub's private vulnerability reporting if it is enabled on the repository. Never send ROM files.

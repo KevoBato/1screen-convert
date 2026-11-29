@@ -1,0 +1,31 @@
+# Variante du profil IPKF-f0901656 : le menu X de x5, et le menu de combat accorde.
+# Jamais active par defaut : il faut --experimental et --variant crossover-x6.
+schema = 1
+id = "crossover-x6"
+profile = "IPKF-f0901656"
+status = "EXPERIMENTAL"
+input_sha256 = "ee540ea4eff5268e8b7a85bc63db654c627dd82c25ebe921211870646b25356a"
+
+limitations = [
+  "Interface non validee visuellement.",
+  "Prototype non essaye en emulateur : ni la couleur ni le soulignement ne sont constates en jeu.",
+  "La couleur de bande est partagee : Oui/Non de combat, evolution et Pr Chen la prennent aussi.",
+  "Les Oui/Non de terrain n'ont pas ete observes avec cette couleur.",
+  "Le menu X, le cadre et les palettes des panneaux sont ceux de x5.",
+  "Les membres 13 et 64 de a/0/1/4 sont remplaces sur place, sur empreinte exacte.",
+  "Valable uniquement pour cette empreinte d'entree.",
+]
+
+[transform]
+ui_layer = "gba-compact-battle"
+resource_set = "xmenu-no-band"
+
+[output]
+size = 127410376
+sha256 = "f9bfda49d517190a4af9527069f303ef1aca0638eb7471510d2ab91213211345"
+
+[ui]
+layer = "osc-gba-compact-battle"
+stage = "prototype"
+crossover_gba_hgss = "STARTED"
+validated = false

@@ -1,0 +1,82 @@
+# Seul profil demontre. Un PASS sur portee limitee n'est pas une compatibilite HGSS.
+# La sortie de ce fichier est la sortie historique 1ScreenHGSS, demandee par
+# --variant 1screenhgss-historique. Sans --variant, la variante par defaut s'applique.
+schema = 1
+id = "IPKF-f0901656"
+status = "PARTIALLY_SUPPORTED"
+family = "gen4-hgss"
+default_variant = "crossover-x7"
+
+# Ce qui est demontre sur la sortie historique. Une variante a ses propres preuves.
+demonstrated = [
+  "Demarrage et introduction",
+  "Navigation aux boutons et exploration",
+  "Combats sauvages",
+  "Inventaire et utilisation de Potion",
+  "Boutique et Centre Pokemon",
+  "Navigation PC",
+  "Sauvegardes et reprises",
+]
+
+# Limites communes a toutes les sorties de ce profil, variantes comprises.
+limitations = [
+  "Qualifie seulement sur PC Windows, avec melonDS 1.1 et DeSmuME 0.9.13 en affichage d'un seul ecran ; les bancs exacts dependent de la sortie.",
+  "Compatibilite complete HeartGold non demontree.",
+  "RG35XX SP et materiel reel non testes.",
+  "Fonctions stylet avancees non prises en charge.",
+  "AN-04 : premiere pression parfois sans effet.",
+  "Causes de certains artefacts visuels non etablies.",
+  "Clic souris de focus necessaire dans certains essais.",
+  "Interface 1ScreenHGSS de la sortie historique non validee.",
+  "Dispositions speciales non testees (NOT_RUN) : combat double, Safari, Concours, Parc.",
+  "Validation globale du produit non prononcee.",
+  "Ce dump differe de celui teste par l'auteur de 1ScreenHGSS.",
+]
+
+[rom]
+game = "Pokemon Version Or HeartGold (France)"
+game_code = "IPKF"
+language = "fr"
+size = 134217728
+sha1 = "f09016569ee5dbac9dd0098d04927987c47645b9"
+sha256 = "ee540ea4eff5268e8b7a85bc63db654c627dd82c25ebe921211870646b25356a"
+
+[transform]
+adapter = "hgss_1screen"
+upstream_version = "0.3"
+payload_version = 36
+ndspy_version = "4.2.0"
+theme = "heartgold"
+auto_battle = true
+allowed_degradations = []
+
+[output]
+size = 127410376
+sha256 = "39a8324d31d45f130573748d9ef63db6528434f0cc95f29a94eeff2e552187e9"
+
+# Interface de la sortie historique : celle de 1ScreenHGSS, sans crossover.
+[ui]
+layer = "1screenhgss-labels"
+stage = "functional"
+crossover_gba_hgss = "NOT_STARTED"
+validated = false
+aesthetic_validation = "NOT_VALIDATED"
+technical_qualification = "PASS_LIMITED"
+
+[[validations]]
+id = "FT-M01"
+date = "2026-10-31"
+result = "PASS_LIMITED_SCOPE"
+environment = "melonDS 1.1, Top only, PC local"
+reserves = ["Run8 realise par le reviewer."]
+
+[[validations]]
+id = "FT-M03-A"
+result = "PASS_LIMITED"
+environment = "melonDS 1.1, bancs A0 a A3, PC Windows"
+
+[[validations]]
+id = "FT-M03-B"
+date = "2026-10-31"
+result = "PASS_LIMITED"
+environment = "DeSmuME 0.9.13, bancs D0 et D1, PC Windows"

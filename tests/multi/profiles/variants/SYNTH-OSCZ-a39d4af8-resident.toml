@@ -1,0 +1,14 @@
+# Variante de la fixture synthetique : module resident de demonstration dans `zone-demo`.
+schema = 1
+id = "synth-resident"
+profile = "SYNTH-OSCZ-a39d4af8"
+status = "EXPERIMENTAL"
+input_sha256 = "a39d4af884d3a0c5a63932a2b6c87952e06b800ab51fb262d45b79c39d2b5b0e"
+limitations = ["Fixture synthetique."]
+
+[transform]
+resident_demo = "mini"
+
+[output]
+size = 32768
+sha256 = "1a2fe0daf457457b4111427c8ab260634ae495681da6de6e905a8d5d3c0539dd"

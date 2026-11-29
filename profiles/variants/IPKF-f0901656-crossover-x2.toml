@@ -1,0 +1,29 @@
+# Variante du profil IPKF-f0901656 : pastille et icones provisoires, en donnees seules.
+# Jamais active par defaut : il faut --experimental et --variant crossover-x2.
+schema = 1
+id = "crossover-x2"
+profile = "IPKF-f0901656"
+status = "EXPERIMENTAL"
+input_sha256 = "ee540ea4eff5268e8b7a85bc63db654c627dd82c25ebe921211870646b25356a"
+
+limitations = [
+  "Interface non validee visuellement.",
+  "Joue en emulateur (FT-M04-ART-V1-A-VERIFY et A-DEX-PHASE2, A0 et D0) : PASS_LIMITED technique, esthetique non validee.",
+  "Icones provisoires, dessinees pour mesurer les contraintes.",
+  "Le menu X, le cadre et les palettes des panneaux changent ; les listes gardent leurs bandes.",
+  "Valable uniquement pour cette empreinte d'entree.",
+]
+
+[transform]
+ui_layer = "crossover-x2"
+
+[output]
+size = 127410376
+sha256 = "5e473db75e8525ea8dd99bca5e35c070ff07c21ec494f75bbc842b8d56d4666f"
+
+[ui]
+layer = "osc-crossover-x2"
+stage = "prototype"
+crossover_gba_hgss = "STARTED"
+validated = false
+technical_qualification = "PASS_LIMITED"
