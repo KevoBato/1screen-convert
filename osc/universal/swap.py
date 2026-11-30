@@ -11,6 +11,9 @@ Principe (aucune donnee propre a un jeu) :
 * a chaque interruption, ce programme lit KEYINPUT ; a l'appui simultane de L et R, il inverse le bit 15 de
   POWCNT1 (quel moteur graphique va sur quel ecran) ; si le jeu reecrit POWCNT1 pendant que l'echange est
   actif, il le reapplique ; puis il execute l'instruction remplacee et rend la main au gestionnaire.
+* bascule automatique (familles connues, `AUTO_FAMILIES`) : le programme lit aussi la table des overlays charges
+  du jeu (retrouvee par signature) et montre l'ecran du bas en haut tant qu'un overlay « ecran du bas utile »
+  est charge (Platine : saisie et menus du combat) ; echange affiche = automatique XOR L+R.
 
 L'image du jeu n'est modifiee qu'en trois endroits : un mot du gestionnaire, la liste d'autochargement (une
 entree et l'image du programme) et `compressed_static_end` (ARM9 stocke decompresse). Une ROM DSi-enhanced est
@@ -52,7 +55,17 @@ def arm_imm(value: int) -> int:
 COND = {"al": 0xE, "eq": 0x0, "ne": 0x1}
 
 
+def cond(word: int, name: str) -> int:
+    """Meme instruction, executee seulement si la condition `name` est vraie."""
+    return (word & 0x0FFFFFFF) | COND[name] << 28
+
+
 def mov(rd, imm): return 0xE3A00000 | rd << 12 | arm_imm(imm)
+def tst(rn, imm): return 0xE3100000 | rn << 16 | arm_imm(imm)
+def subs(rd, rn, imm): return 0xE2500000 | rn << 16 | rd << 12 | arm_imm(imm)
+def ldr_post(rd, rn, step): return 0xE4900000 | rn << 16 | rd << 12 | step      # ldr rd, [rn], #step
+def push_r4(): return 0xE92D0010                                                # stmdb sp!, {r4}
+def pop_r4(): return 0xE8BD0010                                                 # ldmia sp!, {r4}
 def add(rd, rn, imm): return 0xE2800000 | rn << 16 | rd << 12 | arm_imm(imm)
 def and_(rd, rn, imm): return 0xE2000000 | rn << 16 | rd << 12 | arm_imm(imm)
 def eor(rd, rn, imm): return 0xE2200000 | rn << 16 | rd << 12 | arm_imm(imm)
@@ -133,6 +146,161 @@ def build_stub(irq_addr: int, base: int = STUB_ADDR) -> bytes:
     return blob
 
 
+# ---------------------------------------------------------------------------------- bascule automatique
+@dataclasses.dataclass(frozen=True)
+class Auto:
+    """Bascule automatique : l'ecran du bas vient en haut tant qu'un des overlays `ids` est charge.
+
+    `table` : adresse de la table des overlays charges du jeu (`entries` paires {id, actif} de 2 mots) ; ou, si
+    `ptr` : la table est a l'adresse lue en `[[ptr] + ptr_off]` (structure allouee par le jeu, Noire/Blanche).
+    `need_b` : en plus, au moins un de ces bits de DISPCNT du moteur du bas doit etre actif (0 = sans condition)."""
+    family: str
+    table: int
+    entries: int
+    ids: tuple
+    ptr: int = 0
+    ptr_off: int = 0
+    need_b: int = 0
+
+
+@dataclasses.dataclass(frozen=True)
+class AutoFamily:
+    name: str
+    signature: bytes                       # code suivi du ou des litteraux qui menent a la table
+    regions: int
+    slots: int
+    ids: tuple                             # overlays qui autorisent la bascule
+    kind: str = "table"                    # "table" : litteraux = regions ; "ptr" : litteral = pointeur global
+    ptr_off: int = 0
+    need_b: int = 0
+
+
+# Platine (CPU*, toutes langues) : verifie en jeu (sessions PT-EXP-3) : combat, saisie des commandes = 14, sac et
+# equipe du combat = 13 ; animations et messages = 12 (rien a faire). Equipe, resume, sac hors combat : deja en haut.
+AUTO_FAMILIES = {
+    "CPU": AutoFamily("Platinum", bytes.fromhex("002803d0012803d0022803d0024870470248704702487047"), 3, 8, (13, 14)),
+}
+# Noire / Blanche (IRB*, IRA*) : gestionnaire GFL (gfl_overlay.c), structure allouee : +0 tailles (16, 4, 4), +4/+8/+C
+# regions contigues de paires {id, actif} ; le litteral apres `ldr r0,=g ; ldr r0,[r0] ; ldr r0,[r0,#0xC] ; bx lr`
+# est l'adresse du pointeur global. Combat = 93 (moteur) / 94 ; l'ecran du bas est utile (saisie, attaques, sac,
+# equipe) quand son calque BG0 est actif ; pendant les animations il n'affiche que BG2/BG3 (fond Poke Ball).
+# Verifie en jeu sur Noire FR (NR-EXP-1..3, NR-SONDE-1) ; Blanche : meme code, non essayee.
+_BW = AutoFamily("Black/White", bytes.fromhex("08009fe5000090e50c0090e51eff2fe1"), 3, 8, (93, 94), "ptr", 4, 0x100)
+AUTO_FAMILIES.update({"IRB": _BW, "IRA": _BW})
+# Noire 2 / Blanche 2 (IRE*, IRD*) : meme gestionnaire GFL, accesseurs compiles en Thumb (`cmp r0,#0/1/2 ; beq` puis
+# trois `ldr r0,=g ; ldr r0,[r0] ; ldr r0,[r0,#4/8/0xC] ; bx lr`, litteral juste apres) ; g = 0x021418A0 en Noire 2 FR.
+# Regions de 20, 4 et 4 paires contigues (releve N2-AUTO-1), soit 28 paires lues d'un bloc depuis la region 0.
+# Combat = 167 (serveur) / 168 (vue et saisie, ecran du bas).
+_B2W2 = AutoFamily("Black 2/White 2", bytes.fromhex(
+    "002803d0012805d0022807d00548006840687047034800688068704701480068c0687047"), 1, 28, (167, 168), "ptr", 4, 0x100)
+AUTO_FAMILIES.update({"IRE": _B2W2, "IRD": _B2W2})
+STATE_AUTO = (0x300, 0, 1, 0)              # touches precedentes, bascule manuelle, dernier bit ecrit (1 = aucun), bit du jeu
+
+
+def find_auto(code: str, arm9: bytes, base: int):
+    """Auto pour ce jeu, ou None (famille inconnue, signature absente ou ambigue, table non contigue)."""
+    fam = AUTO_FAMILIES.get(code[:3])
+    if fam is None or arm9.count(fam.signature) != 1:
+        return None
+    at = arm9.find(fam.signature) + len(fam.signature)
+    if fam.kind == "ptr":
+        ptr = struct.unpack_from("<I", arm9, at)[0]
+        if not base <= ptr < 0x02400000 or ptr % 4:
+            return None
+        return Auto(fam.name, 0, fam.regions * fam.slots, fam.ids, ptr, fam.ptr_off, fam.need_b)
+    pointers = struct.unpack_from(f"<{fam.regions}I", arm9, at)
+    step = fam.slots * 8
+    if any(p != pointers[0] + step * i for i, p in enumerate(pointers)) or not base <= pointers[0] < 0x02400000:
+        return None
+    return Auto(fam.name, pointers[0], fam.regions * fam.slots, fam.ids)
+
+
+def build_auto_stub(irq_addr: int, auto: Auto, base: int = STUB_ADDR) -> bytes:
+    """Programme ARM « bascule automatique XOR bascule manuelle ».
+
+    A chaque interruption : L+R (front d'appui) inverse la bascule manuelle ; la table des overlays charges dit si
+    l'ecran du bas est l'ecran utile ; l'echange voulu = manuel XOR auto. Le bit 15 de POWCNT1 voulu par le JEU
+    est suivi (toute valeur differente de la derniere que nous avons ecrite vient du jeu) et l'ecran affiche
+    vaut toujours `bit du jeu XOR echange voulu`."""
+    code: list = []
+    labels: dict = {}
+    fix: list = []
+
+    def emit(word): code.append(word)
+
+    def emit_b(label, c="al"):
+        fix.append((len(code), label, c)); code.append(None)
+
+    def emit_lit(rd, label):
+        fix.append((len(code), label, ("lit", rd))); code.append(None)
+
+    emit(mov(IP, 0x04000000))
+    emit(add(3, IP, 0x100))
+    emit(ldrh(0, 3, 0x30))                 # KEYINPUT
+    emit(and_(0, 0, 0x300))
+    emit_lit(1, "p_state")
+    emit(ldr(2, 1, 0)); emit(str_(0, 1, 0))
+    emit(cmp_imm(0, 0)); emit_b("manual_done", "ne")
+    emit(cmp_imm(2, 0))                    # front d'appui : inverse la bascule manuelle
+    emit(cond(ldr(2, 1, 4), "ne")); emit(cond(eor(2, 2, 1), "ne")); emit(cond(str_(2, 1, 4), "ne"))
+    labels["manual_done"] = len(code)
+    emit(ldr(2, 1, 4))                     # r2 = echange voulu (manuel)
+    emit(push_r4())
+    emit_lit(3, "p_table")
+    if auto.ptr:                           # table allouee par le jeu : [[ptr] + ptr_off], rien tant qu'elle est nulle
+        emit(ldr(3, 3, 0)); emit(cmp_imm(3, 0)); emit_b("found", "eq")
+        emit(ldr(3, 3, auto.ptr_off)); emit(cmp_imm(3, 0)); emit_b("found", "eq")
+    emit(mov(4, auto.entries))
+    labels["loop"] = len(code)
+    emit(ldr(IP, 3, 4)); emit(ldr_post(0, 3, 8))
+    emit(cmp_imm(IP, 0)); emit_b("next", "eq")
+    emit(cmp_imm(0, auto.ids[0]))
+    for ovid in auto.ids[1:]:
+        emit(cond(cmp_imm(0, ovid), "ne"))
+    if auto.need_b:
+        emit_b("hit", "eq")
+    else:
+        emit(cond(eor(2, 2, 1), "eq")); emit_b("found", "eq")
+    labels["next"] = len(code)
+    emit(subs(4, 4, 1)); emit_b("loop", "ne")
+    if auto.need_b:                        # overlay present : il faut aussi l'ecran du bas en mode « saisie »
+        emit_b("found")
+        labels["hit"] = len(code)
+        emit(mov(IP, 0x04000000)); emit(add(IP, IP, 0x1000)); emit(ldr(IP, IP, 0))
+        emit(tst(IP, auto.need_b)); emit(cond(eor(2, 2, 1), "ne"))
+    labels["found"] = len(code)
+    emit(mov(IP, 0x04000000)); emit(add(3, IP, 0x300))
+    emit(ldrh(0, 3, 4)); emit(and_(IP, 0, 0x8000))
+    emit(ldr(4, 1, 8)); emit(cmp_reg(IP, 4)); emit(cond(str_(IP, 1, 12), "ne"))   # le jeu a ecrit : son choix
+    emit(ldr(4, 1, 12)); emit(cmp_imm(2, 0)); emit(cond(eor(4, 4, 0x8000), "ne"))
+    emit(str_(4, 1, 8)); emit(cmp_reg(IP, 4))
+    emit(cond(eor(0, 0, 0x8000), "ne")); emit(cond(strh(0, 3, 4), "ne"))
+    emit(pop_r4())
+    emit(IRQ_FIRST)
+    emit_b("ret")
+    labels["p_state"] = len(code); code.append(None)
+    labels["p_table"] = len(code); code.append(auto.ptr or auto.table)
+    labels["state"] = len(code)
+    code.extend(STATE_AUTO)
+    code[labels["p_state"]] = base + 4 * labels["state"]
+    for index, label, kind in fix:
+        at = base + 4 * index
+        if isinstance(kind, tuple):
+            code[index] = ldr_pc(kind[1], at, base + 4 * labels[label])
+        elif label == "ret":
+            code[index] = branch(at, irq_addr + 4)
+        else:
+            code[index] = branch(at, base + 4 * labels[label], kind)
+    blob = struct.pack(f"<{len(code)}I", *code)
+    if len(blob) > STUB_SPACE:
+        raise AssertionError("programme trop long")
+    return blob
+
+
+def stub_for(layout) -> bytes:
+    return build_auto_stub(layout.irq_addr, layout.auto) if layout.auto else build_stub(layout.irq_addr)
+
+
 # ------------------------------------------------------------------------------------------------ analyse
 @dataclasses.dataclass
 class Layout:
@@ -145,6 +313,7 @@ class Layout:
     irq_offset: int
     irq_addr: int
     twl: bool
+    auto: object = None                    # Auto, ou None : L+R seul
 
 
 def _crc16(data: bytes) -> int:
@@ -203,13 +372,14 @@ def analyse(header: bytes, arm9: bytes, overlays: dict) -> Layout:
             raise Unsupported("ITCM_TOP_USED", f"l'overlay {ovid} occupe le haut de l'ITCM")
     if struct.unpack_from("<I", arm9, irq_off)[0] != IRQ_FIRST:
         raise Unsupported("IRQ_HANDLER_NOT_FOUND", "premiere instruction inattendue")
-    return Layout(code, title, base, mp, esz, entries, irq_off, irq_addr, header[0x12] != 0)
+    return Layout(code, title, base, mp, esz, entries, irq_off, irq_addr, header[0x12] != 0,
+                  find_auto(code, arm9, base))
 
 
 def patch_arm9(arm9: bytes, layout: Layout) -> bytes:
     """ARM9 decompresse -> ARM9 avec la couche universelle (toujours stocke decompresse)."""
     a9 = bytearray(arm9)
-    stub = build_stub(layout.irq_addr)
+    stub = stub_for(layout)
     struct.pack_into("<I", a9, layout.irq_offset, branch(layout.irq_addr, STUB_ADDR))
     al, ale = struct.unpack_from("<2I", a9, layout.modparams)
     insert_at = al - layout.base
@@ -240,6 +410,10 @@ def apply(rom_bytes: bytes, log=lambda *_: None) -> tuple:
         raise Unsupported("NOT_A_DS_ROM", f"ROM illisible ({type(exc).__name__})") from exc
     layout = analyse(rom_bytes[:0x200], arm9, overlays)
     log(f"{layout.code} {layout.title} : gestionnaire {layout.irq_addr:#010x}, couche a {STUB_ADDR:#010x}")
+    if layout.auto:
+        log(f"bascule automatique {layout.auto.family} : "
+            + (f"pointeur {layout.auto.ptr:#010x}" if layout.auto.ptr else f"table {layout.auto.table:#010x}")
+            + f", overlays {layout.auto.ids}")
     rom.arm9 = patch_arm9(arm9, layout)
     out = bytearray(rom.save())
     if layout.twl:                                                 # zone DSi retiree par la reecriture : mode DS

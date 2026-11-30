@@ -49,10 +49,13 @@ class Arm:
     def __init__(self, mem, io):
         self.r = [0] * 16
         self.mem, self.io, self.z = mem, io, False
+        self.stack = []
 
     def read(self, addr, size):
         if addr in self.io:
             return self.io[addr]
+        if addr < 0x01000000:                                       # pointeur nul suivi : faute
+            raise AssertionError(f"lecture a {addr:#x}")
         word = self.mem.get(addr & ~3, 0)
         return (word >> (8 * (addr & 3))) & (0xFFFF if size == 2 else 0xFFFFFFFF)
 
@@ -86,6 +89,12 @@ class Arm:
             if op == 0xE92D4000:                                    # stmdb sp!,{lr} : instruction remplacee
                 pc += 4
                 continue
+            if op == 0xE92D0010:                                    # stmdb sp!,{r4}
+                self.stack.append(self.r[4]); pc += 4
+                continue
+            if op == 0xE8BD0010:                                    # ldmia sp!,{r4}
+                self.r[4] = self.stack.pop(); pc += 4
+                continue
             top = op & 0x0FF00000
             if op & 0x0E000000 == 0x02000000:                       # traitement de donnees, immediat
                 v = self.imm(op)
@@ -100,6 +109,11 @@ class Arm:
                     self.r[rd] = self.r[rn] ^ v
                 elif kind == 0xA:
                     self.z = self.r[rn] == v
+                elif kind == 0x8:                                   # tst
+                    self.z = (self.r[rn] & v) == 0
+                elif kind == 0x2:                                   # subs
+                    self.r[rd] = (self.r[rn] - v) & 0xFFFFFFFF
+                    self.z = self.r[rd] == 0
                 else:
                     raise AssertionError(hex(op))
             elif op & 0x0FF000F0 == 0x01500000:                     # cmp reg
@@ -110,6 +124,9 @@ class Arm:
                     self.r[rd] = self.read(addr, 4)
                 else:
                     self.write(addr, self.r[rd], 4)
+            elif top == 0x04900000:                                 # ldr rd, [rn], #imm
+                self.r[rd] = self.read(self.r[rn], 4)
+                self.r[rn] = (self.r[rn] + (op & 0xFFF)) & 0xFFFFFFFF
             elif op & 0x0E5000F0 in (0x005000B0, 0x004000B0):       # ldrh / strh imm
                 addr = self.r[rn] + (((op >> 8) & 0xF) << 4 | (op & 0xF))
                 if op & 0x00100000:
@@ -255,6 +272,279 @@ class Route(unittest.TestCase):
     def test_generic_outputs_are_only_offered_for_unknown_files(self):
         self.assertNotIn("ROM_ALREADY_PATCHED", route.OFFERED_FOR)
         self.assertNotIn("ROM_INVALID", route.OFFERED_FOR)
+
+
+TABLE = 0x021BF550
+AUTO = swap.Auto("Platinum", TABLE, 24, (13, 14))
+
+
+def load_auto_stub(irq=0x01FF8000):
+    stub = swap.build_auto_stub(irq, AUTO)
+    return {swap.STUB_ADDR + 4 * i: w for i, w in enumerate(struct.unpack(f"<{len(stub) // 4}I", stub))}
+
+
+class AutoSwap(unittest.TestCase):
+    """Bascule automatique (Platine) : overlays 13/14 charges -> ecran du bas en haut ; XOR avec L+R."""
+
+    def setUp(self):
+        self.io = {KEYINPUT: 0x3FF, POWCNT1: 0x820F}
+        self.mem = load_auto_stub()
+        for i in range(24):                                     # terrain : 5, 6, 7, 24 actifs
+            self.mem[TABLE + 8 * i] = (5, 6, 7, 24)[i] if i < 4 else 0
+            self.mem[TABLE + 8 * i + 4] = 1 if i < 4 else 0
+        self.cpu = Arm(self.mem, self.io)
+
+    def load(self, slot, ovid, active=1):
+        self.mem[TABLE + 8 * slot], self.mem[TABLE + 8 * slot + 4] = ovid, active
+
+    def irq(self, keys=0x3FF):
+        self.io[KEYINPUT] = keys
+        self.assertEqual(self.cpu.run(swap.STUB_ADDR, 0x01FF8004, limit=600), 0x01FF8004)
+        self.assertEqual(self.cpu.stack, [])
+
+    def test_the_auto_stub_fits(self):
+        self.assertLessEqual(len(swap.build_auto_stub(0x01FF80F0, AUTO)), swap.STUB_SPACE)
+
+    def test_field_overlays_change_nothing(self):
+        for _ in range(3):
+            self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x820F)
+
+    def test_battle_input_brings_the_bottom_screen_up_and_back(self):
+        for slot, phases in ((3, (12, 14, 12, 13, 12)), (20, (14, 0))):
+            for ovid in phases:
+                self.load(slot, ovid)
+                self.irq()
+                self.assertEqual(self.io[POWCNT1], 0x020F if ovid in (13, 14) else 0x820F, (slot, ovid))
+            self.load(slot, 0, 0)
+
+    def test_an_inactive_slot_is_ignored(self):
+        self.load(3, 14, active=0)
+        self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x820F)
+
+    def test_l_plus_r_is_xored_with_auto(self):
+        self.load(3, 14)
+        self.irq()
+        self.irq(0x0FF)                                         # L+R pendant la saisie : retour au combat
+        self.assertEqual(self.io[POWCNT1], 0x820F)
+        self.irq()
+        self.load(3, 12)                                        # animation : la bascule manuelle reste
+        self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x020F)
+        self.irq(0x0FF); self.irq()                             # second L+R : etat du jeu
+        self.assertEqual(self.io[POWCNT1], 0x820F)
+
+    def test_a_game_rewrite_is_followed(self):
+        self.load(3, 14)
+        self.irq()
+        self.io[POWCNT1] = 0x820F                               # le jeu reaffirme son choix
+        self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x020F)
+        self.load(3, 12)                                        # fin de saisie : choix du jeu rendu
+        self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x820F)
+        self.io[POWCNT1] = 0x020F                               # le jeu choisit lui-meme l'autre ecran
+        self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x020F)
+        self.load(3, 14)                                        # saisie : l'autre ecran du jeu vient en haut
+        self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x820F)
+
+    def test_known_limit_a_game_write_equal_to_the_shown_value_is_taken_as_ours(self):
+        self.load(3, 14)
+        self.irq()                                              # affiche 0x020F
+        self.load(3, 12)
+        self.io[POWCNT1] = 0x020F                               # indiscernable de notre propre ecriture
+        self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x820F)
+
+    def test_other_bits_of_powcnt1_are_kept(self):
+        self.io[POWCNT1] = 0x8203
+        self.load(3, 13)
+        self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x0203)
+
+
+class FindAuto(unittest.TestCase):
+    SIG = swap.AUTO_FAMILIES["CPU"].signature
+
+    def arm9(self, pointers=(TABLE, TABLE + 0x40, TABLE + 0x80), copies=1):
+        body = bytearray(0x400)
+        for k in range(copies):
+            at = 0x100 + 0x80 * k
+            body[at:at + len(self.SIG)] = self.SIG
+            struct.pack_into("<3I", body, at + len(self.SIG), *pointers)
+        return bytes(body)
+
+    def test_platinum_of_any_language(self):
+        for code in ("CPUF", "CPUE", "CPUJ", "CPUD"):
+            auto = swap.find_auto(code, self.arm9(), BASE)
+            self.assertEqual((auto.table, auto.entries, auto.ids), (TABLE, 24, (13, 14)), code)
+
+    def test_no_auto_when_unsure(self):
+        self.assertIsNone(swap.find_auto("IRBO", self.arm9(), BASE))           # famille sans table connue
+        self.assertIsNone(swap.find_auto("CPUF", bytes(0x400), BASE))          # signature absente
+        self.assertIsNone(swap.find_auto("CPUF", self.arm9(copies=2), BASE))   # ambigue
+        self.assertIsNone(swap.find_auto("CPUF", self.arm9((TABLE, TABLE + 0x48, TABLE + 0x80)), BASE))
+        self.assertIsNone(swap.find_auto("CPUF", self.arm9((0x01FF0000, 0x01FF0040, 0x01FF0080)), BASE))
+
+    def test_analyse_and_patch_use_the_auto_stub_for_platinum(self):
+        header, arm9, ovs = synthetic_arm9()
+        header = bytearray(header); header[12:16] = b"CPUF"
+        arm9 = bytearray(arm9); arm9[0x300:0x300 + len(self.SIG)] = self.SIG
+        struct.pack_into("<3I", arm9, 0x300 + len(self.SIG), TABLE, TABLE + 0x40, TABLE + 0x80)
+        lay = swap.analyse(bytes(header), bytes(arm9), ovs)
+        self.assertEqual(lay.auto, AUTO)
+        out = swap.patch_arm9(bytes(arm9), lay)
+        self.assertIn(swap.build_auto_stub(lay.irq_addr, AUTO), out)
+        self.assertEqual(swap.build_auto_stub(0, AUTO)[:16], swap.build_stub(0)[:16])   # relecture (route)
+
+
+DISPCNT_B = 0x04001000
+GLOBAL, STRUCT, BW_TABLE = 0x02146938, 0x0221605C, 0x0221606C
+BW = swap.Auto("Black/White", 0, 24, (93, 94), GLOBAL, 4, 0x100)
+
+
+class AutoSwapBlack(unittest.TestCase):
+    """Noire : table atteinte par le pointeur global du jeu ; bascule si combat (93/94) ET BG0 du bas actif."""
+
+    def setUp(self):
+        stub = swap.build_auto_stub(0x01FF8000, BW)
+        self.mem = {swap.STUB_ADDR + 4 * i: w for i, w in enumerate(struct.unpack(f"<{len(stub) // 4}I", stub))}
+        self.mem[GLOBAL], self.mem[STRUCT + 4] = STRUCT, BW_TABLE
+        for i, ovid in enumerate((10, 11, 20, 21, 18, 24)):          # terrain
+            self.mem[BW_TABLE + 8 * i], self.mem[BW_TABLE + 8 * i + 4] = ovid, 1
+        self.io = {KEYINPUT: 0x3FF, POWCNT1: 0x820F, DISPCNT_B: 0x00011510}
+        self.cpu = Arm(self.mem, self.io)
+
+    def battle(self):
+        for i, ovid in enumerate((93, 94, 95, 96)):
+            self.mem[BW_TABLE + 8 * (2 + i)], self.mem[BW_TABLE + 8 * (2 + i) + 4] = ovid, 1
+
+    def irq(self, keys=0x3FF):
+        self.io[KEYINPUT] = keys
+        self.assertEqual(self.cpu.run(swap.STUB_ADDR, 0x01FF8004, limit=600), 0x01FF8004)
+        self.assertEqual(self.cpu.stack, [])
+
+    def test_fits(self):
+        self.assertLessEqual(len(swap.build_auto_stub(0x01FF80F0, BW)), swap.STUB_SPACE)
+
+    def test_field_with_bg0_on_bottom_is_left_alone(self):
+        self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x820F)
+
+    def test_battle_phases_follow_bg0_of_the_bottom_engine(self):
+        self.battle()
+        for dispcnt_b, swapped in ((0x00011C13, False), (0x00011713, True), (0x00011F10, True), (0x00011C13, False)):
+            self.io[DISPCNT_B] = dispcnt_b
+            self.irq()
+            self.assertEqual(self.io[POWCNT1], 0x020F if swapped else 0x820F, hex(dispcnt_b))
+
+    def test_l_plus_r_still_xors(self):
+        self.battle()
+        self.io[DISPCNT_B] = 0x00011713
+        self.irq(); self.irq(0x0FF); self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x820F)
+
+    def test_null_pointers_mean_no_auto(self):
+        self.battle()
+        self.io[DISPCNT_B] = 0x00011713
+        self.mem[STRUCT + 4] = 0
+        self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x820F)
+        self.mem[GLOBAL] = 0
+        self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x820F)
+        self.irq(0x0FF)                                          # L+R marche toujours
+        self.assertEqual(self.io[POWCNT1], 0x020F)
+
+    def test_find_auto_for_black_and_white(self):
+        sig = swap.AUTO_FAMILIES["IRB"].signature
+        body = bytearray(0x400)
+        body[0x100:0x100 + len(sig)] = sig
+        struct.pack_into("<I", body, 0x100 + len(sig), GLOBAL)
+        for code in ("IRBO", "IRBF", "IRAO"):
+            self.assertEqual(swap.find_auto(code, bytes(body), 0x02004000), BW, code)
+        struct.pack_into("<I", body, 0x100 + len(sig), 0x01FF0000)
+        self.assertIsNone(swap.find_auto("IRBF", bytes(body), 0x02004000))
+
+
+B2_GLOBAL, B2_STRUCT, B2_TABLE = 0x021418A0, 0x021FFAD0, 0x021FFAE0
+B2 = swap.Auto("Black 2/White 2", 0, 28, (167, 168), B2_GLOBAL, 4, 0x100)
+
+
+class AutoSwapBlack2(unittest.TestCase):
+    """Noire 2 : meme mecanisme que Noire, regions 20/4/4 (28 paires) ; releve N2-AUTO-1 (combat 167-170)."""
+
+    def setUp(self):
+        stub = swap.build_auto_stub(0x01FF8000, B2)
+        self.mem = {swap.STUB_ADDR + 4 * i: w for i, w in enumerate(struct.unpack(f"<{len(stub) // 4}I", stub))}
+        self.mem[B2_GLOBAL], self.mem[B2_STRUCT + 4] = B2_STRUCT, B2_TABLE
+        self.load((12, 27, 35, 36, 33, 74, 112, 66, 80))             # terrain releve en jeu
+        self.io = {KEYINPUT: 0x3FF, POWCNT1: 0x820F, DISPCNT_B: 0x00011713}
+        self.cpu = Arm(self.mem, self.io)
+
+    def load(self, ids, first=0):
+        for slot in range(28):
+            self.mem[B2_TABLE + 8 * slot], self.mem[B2_TABLE + 8 * slot + 4] = 0, 0
+        for i, ovid in enumerate(ids):
+            self.mem[B2_TABLE + 8 * (first + i)], self.mem[B2_TABLE + 8 * (first + i) + 4] = ovid, 1
+
+    def irq(self, keys=0x3FF):
+        self.io[KEYINPUT] = keys
+        self.assertEqual(self.cpu.run(swap.STUB_ADDR, 0x01FF8004, limit=700), 0x01FF8004)
+        self.assertEqual(self.cpu.stack, [])
+
+    def test_fits(self):
+        self.assertLessEqual(len(swap.build_auto_stub(0x01FF80F0, B2)), swap.STUB_SPACE)
+
+    def test_field_is_left_alone_even_with_bg0(self):
+        self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x820F)
+
+    def test_battle_input_up_animation_down(self):
+        self.load((12, 27, 167, 168, 169, 170))
+        for dispcnt_b, swapped in ((0x00011C13, False), (0x00011713, True), (0x00011C13, False)):
+            self.io[DISPCNT_B] = dispcnt_b
+            self.irq()
+            self.assertEqual(self.io[POWCNT1], 0x020F if swapped else 0x820F, hex(dispcnt_b))
+
+    def test_the_last_regions_are_read_too(self):
+        self.load((168,), first=27)                                  # derniere paire de la region 2
+        self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x020F)
+
+    def test_l_plus_r_still_xors(self):
+        self.load((12, 27, 167, 168, 169, 170))
+        self.irq(); self.irq(0x0FF); self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x820F)
+
+    def test_find_auto_for_black2_and_white2(self):
+        sig = swap.AUTO_FAMILIES["IRE"].signature
+        body = bytearray(0x400)
+        body[0x100:0x100 + len(sig)] = sig
+        struct.pack_into("<I", body, 0x100 + len(sig), B2_GLOBAL)
+        for code in ("IREO", "IREF", "IRDO", "IRDJ"):
+            self.assertEqual(swap.find_auto(code, bytes(body), 0x02004000), B2, code)
+        self.assertIsNone(swap.find_auto("IRBF", bytes(body), 0x02004000))   # signature de Noire absente
+        body[0x200:0x200 + len(sig)] = sig                                   # ambigue : rien
+        self.assertIsNone(swap.find_auto("IREF", bytes(body), 0x02004000))
+
+
+class GenericFeatures(unittest.TestCase):
+    """Fenetre : la ligne « bascule en combat » n'apparait que pour les familles qui l'ont."""
+
+    def test_auto_families_get_the_battle_line(self):
+        from osc.app import romconvert_model as m
+        for code in ("CPUF", "CPUE", "IRBF", "IRAO", "IREF", "IRDJ"):
+            self.assertIs(m.generic_features("lr-swap", code), m.FEATURES_LR_AUTO, code)
+
+    def test_other_games_keep_plain_lr(self):
+        from osc.app import romconvert_model as m
+        for code in ("ADAE", "ZZZE", "", None):
+            self.assertIs(m.generic_features("lr-swap", code), m.FEATURES_GENERIC["lr-swap"], code)
+        self.assertIs(m.generic_features("1screenhgss-generic", "IPKE"), m.FEATURES_GENERIC["1screenhgss-generic"])
 
 
 if __name__ == "__main__":

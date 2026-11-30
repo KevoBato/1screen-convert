@@ -20,14 +20,16 @@ Three levels, chosen automatically from the file you open:
 |---|---|---|---|
 | **1. Verified conversion** | HeartGold **French** (exact dump `ee540ea4…`); SoulSilver French (exact dump `bd224ab1…`, experimental) | Everything on the top screen, GBA-style X menu, 2×2 battle menu with a cursor, underlined Yes/No. Output checked byte for byte against a known result | HeartGold FR: partially supported (played on melonDS 1.1 and DeSmuME 0.9.13) |
 | **2. One-screen conversion (`1screenhgss-generic`)** | Any **HeartGold / SoulSilver** in any language (US, EU, JP…), and **romhacks built on them** that keep the original menu and battle code | The 1ScreenHGSS transformation: menus, battles and prompts on the top screen, L+R swaps | Experimental: works on the dumps we have; other languages and hacks need your reports |
-| **3. L+R screen swap (`lr-swap`)** | **Any DS game** built with Nintendo's SDK: Platinum, Diamond/Pearl, Black, White, Black 2, White 2, their romhacks, and non-Pokémon games | Press **L+R** together to show the other screen on top, press again to come back. The game is otherwise unchanged | Experimental: checked in melonDS on Platinum, Black and Black 2 (title screens and intro) |
+| **3. L+R screen swap (`lr-swap`)** | **Any DS game** built with Nintendo's SDK: Platinum, Diamond/Pearl, Black, White, Black 2, White 2, their romhacks, and non-Pokémon games | Press **L+R** together to show the other screen on top, press again to come back. **Platinum, Black/White, Black 2/White 2**: in battle, the command, move, bag and party screens come to the top **by themselves** (L+R still swaps). Other games are otherwise unchanged | Experimental: checked in melonDS on French Platinum, Black and Black 2 (first battles); White and White 2 share the code but were not tried |
 
 Levels 2 and 3 have no reference result for your exact file. Instead, the engine converts it twice and checks
 both results are identical, then re-reads the output (header, game code, layer really present). DSi-enhanced
 games (Black, Black 2…) are produced for **DS mode**.
 
-Next step (not in this release): automatic screen switching for Platinum, Black and Black 2 (show the bottom screen
-by itself when the bag, party or battle menus are open). The groundwork is done; it needs in-game testing.
+How the battle auto-swap works: a small program hooked to the game's interrupt handler reads which code modules
+(overlays) the game has loaded. While a battle is running and its bottom screen shows a menu, the bottom screen is
+shown on top; during attack animations and messages, the battle scene comes back. L+R toggles on top of that.
+Outside battle, nothing changes (Platinum already shows its party, summary and bag on the top screen).
 
 What the verified HeartGold FR output (`crossover-x7`) changes:
 
@@ -79,8 +81,10 @@ paths) to `reports\`. An existing file is never overwritten.
 
 ## Known limits
 
-- Level 3 (`lr-swap`) does not redraw anything: when a game needs the bottom screen (menus, touch controls),
-  press L+R. Touch-only screens still need a touch screen.
+- Level 3 (`lr-swap`) does not redraw anything: outside the battle auto-swap above, when a game needs the bottom
+  screen (menus, touch controls), press L+R. Touch-only screens still need a touch screen.
+- Battle auto-swap: checked on the first battles of French Platinum, Black and Black 2 only; long play, double
+  battles, other languages and romhacks not tested. If a game is not recognised, you simply get plain L+R.
 - Level 2 may fail on romhacks that rewrote the menu or battle code; the app then offers level 3.
 - Tested on melonDS 1.1 (and DeSmuME 0.9.13 for HeartGold FR) under Windows. Not tested on real hardware or
   flashcarts.

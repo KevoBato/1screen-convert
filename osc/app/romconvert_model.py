@@ -143,6 +143,21 @@ FEATURES_GENERIC = {
                 ("warn", "Menus are not redrawn: press L+R when the game needs the bottom screen"),
                 ("warn", "Experimental: keep a copy of your saves before playing")),
 }
+# lr-swap avec bascule automatique en combat (familles de osc.universal.swap.AUTO_FAMILIES : Platine, Noire/Blanche,
+# Noire 2/Blanche 2) ; si la signature manque (romhack), le moteur retombe sur L+R seul, d'ou « when recognised ».
+FEATURES_LR_AUTO = (("ok", "Plays on one screen: L+R shows the other screen"),
+                    ("ok", "In battle, the command, move, bag and party screens come to the top by themselves "
+                           "(when the game is recognised)"),
+                    ("warn", "Outside battle, press L+R when the game needs the bottom screen"),
+                    ("warn", "Experimental: keep a copy of your saves before playing"))
+
+
+def generic_features(name: str, game_code: str | None) -> tuple:
+    """Points resumes d'une sortie de la voie generique."""
+    from ..universal import swap
+    if name == "lr-swap" and (game_code or "")[:3] in swap.AUTO_FAMILIES:
+        return FEATURES_LR_AUTO
+    return FEATURES_GENERIC[name]
 AFTER_CAPTION = "Everything on one screen, menus included. The bottom screen is still one L+R away."
 AFTER_CAPTION_SWAP = "One screen at a time: press L+R to show the other one. Nothing else changes."
 STEPS_GENERIC_EN = {"profile": "Game identified: generic route", "adapter_game": "Layer applicable to this game",
@@ -285,7 +300,7 @@ def build(c) -> Model:
                     ("Original", "Read only, never modified"))
         support = LEVELS.get(status, ("warn", status))
         if ch is not None and ch.name in FEATURES_GENERIC and i.profile_id is None:
-            features = FEATURES_GENERIC[ch.name]
+            features = generic_features(ch.name, i.game_code)
         elif ch is not None and ch.experimental:
             features = FEATURES_EXPERIMENTAL
         else:

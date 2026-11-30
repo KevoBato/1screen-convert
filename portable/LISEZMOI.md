@@ -1,4 +1,4 @@
-# 1Screen Convert : guide d'utilisation (candidate V2 privée)
+# 1Screen Convert : guide d'utilisation
 
 1Screen Convert transforme **votre propre** ROM Nintendo DS en une copie qui se joue sur **un seul écran**. Le fichier d'origine n'est jamais modifié : le résultat est un nouveau fichier.
 
@@ -11,7 +11,16 @@
 | Pokémon Version Or HeartGold (France) | un seul dump précis, reconnu par son empreinte | `crossover-x7` | sortie historique, plusieurs variantes **expérimentales** (dont `crossover-x8`) |
 | Pokémon Version Argent SoulSilver (France) | un seul dump précis, reconnu par son empreinte | aucune | **EXPERIMENTAL** seulement : à confirmer explicitement ; non pris en charge officiellement, aucun essai humain |
 
-Le détail, sortie par sortie, est dans **`COMPATIBILITE.md`**. **Tout autre fichier est refusé**, avec une explication : une autre version, une autre langue, un autre jeu, un fichier modifié ou déjà converti. Ce n'est pas une panne, c'est voulu.
+Le détail, sortie par sortie, est dans **`COMPATIBILITE.md`**.
+
+**Les autres fichiers DS** passent par une voie générique, **expérimentale**, choisie automatiquement (case de confirmation obligatoire) :
+
+| Voie | Fichiers | Résultat |
+|---|---|---|
+| `1screenhgss-generic` | HeartGold / SoulSilver dans toute langue, et romhacks qui gardent leur code de menus et de combat | menus, combats et questions sur l'écran du haut (transformation 1ScreenHGSS) |
+| `lr-swap` | tout autre jeu DS du SDK Nintendo : Platine, Noire/Blanche, Noire 2/Blanche 2, romhacks, jeux non Pokémon | **L+R** montre l'autre écran. **Platine, Noire/Blanche, Noire 2/Blanche 2** : en combat, les écrans de commande, d'attaques, de sac et d'équipe viennent **seuls** en haut (L+R inverse toujours) |
+
+Sans référence pour votre fichier exact, le moteur le convertit deux fois et vérifie que les deux résultats sont identiques. Les fichiers illisibles et les ROM déjà converties sont refusés, avec une explication.
 
 ## Ce qu'il faut
 
@@ -38,12 +47,12 @@ Rien n'est installé, et ni le registre Windows ni `PATH` ne sont modifiés. Le 
 ## Convertir, étape par étape
 
 1. **Choisir une ROM** : bouton « Choisir une ROM… », puis votre fichier `.nds`. Le cadre 1 affiche ce qui est reconnu : jeu, code, taille et **empreinte SHA-256**.
-2. **Si le jeu n'est pas pris en charge**, le message le dit et rien d'autre n'est possible.
+2. **Si le fichier ne peut pas être converti** (illisible, déjà converti), le message le dit et rien d'autre n'est possible.
 3. **Choisir la sortie** dans la liste du cadre 2. La sortie par défaut est déjà sélectionnée. Le texte en dessous indique ce qui a été démontré et **les limites**.
 4. **Pour une sortie expérimentale**, cochez « Je demande explicitement cette sortie expérimentale ». Sans cette case, la conversion ne démarre pas. Gardez une copie de vos sauvegardes.
 5. **Choisir le dossier de destination**, cadre 3. Il est vérifié aussitôt : un dossier en lecture seule est refusé avant toute conversion. Le nom du fichier est proposé ; vous pouvez le changer. Il doit finir par `.nds`, sans `\`, `/`, `:`, `..` ni nom réservé de Windows.
 6. **Convertir**, cadre 4. La liste montre les **vraies étapes** de la conversion, cochées une à une. Il n'y a pas de pourcentage.
-7. **À la fin**, le fichier est relu et son empreinte comparée à la référence : « Terminé (vérifiée) ».
+7. **À la fin**, le fichier est relu et son empreinte comparée à la référence : « Terminé (vérifiée) ». Pour la voie générique, c'est la seconde conversion qui sert de référence.
 
 ## Ce que l'application garantit
 
@@ -99,7 +108,7 @@ Codes de sortie : **0** réussite, **1** diagnostic en échec, **2** refus, **3*
 
 - La sortie par défaut, `crossover-x7`, est qualifiée seulement sur un début de partie, sur PC Windows, avec melonDS 1.1 et DeSmuME 0.9.13.
 - Les sorties expérimentales, x8 comprise, ne sont pas validées en jeu.
-- Aucun autre jeu, langue ou version n'est pris en charge.
+- Voie générique : aucun résultat de référence pour votre fichier. La bascule automatique en combat n'a été essayée que sur les premiers combats de Platine, Noire et Noire 2 français (melonDS) ; Blanche et Blanche 2 ont le même code, sans essai. Hors combat, `lr-swap` ne redessine rien : appuyez sur L+R quand le jeu a besoin de l'écran du bas.
 - Il faut un Python 3.12 avec `ndspy` 4.2.0. Aucun exécutable autonome n'est fourni.
 - Une fenêtre de console accompagne la fenêtre de l'application.
 

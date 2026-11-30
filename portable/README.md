@@ -12,7 +12,7 @@ file is never modified: the result is a new file. (Guide en français : `LISEZMO
 |---|---|---|
 | Verified | Pokémon HeartGold (French), one exact dump; SoulSilver (French), experimental | Everything on the top screen, GBA-style menus, 2×2 battle menu |
 | One-screen (`1screenhgss-generic`) | HeartGold / SoulSilver in any language, and romhacks built on them | Menus and battles on the top screen (1ScreenHGSS), experimental |
-| L+R swap (`lr-swap`) | Any other DS game: Platinum, Black, Black 2, romhacks, non-Pokémon games | L+R shows the other screen, experimental |
+| L+R swap (`lr-swap`) | Any other DS game: Platinum, Black, Black 2, romhacks, non-Pokémon games | L+R shows the other screen; Platinum, Black/White, Black 2/White 2: battle menus come to the top by themselves. Experimental |
 
 The app picks the best level automatically. Experimental outputs need the confirmation box. Output details for the
 verified games: `COMPATIBILITE.md` (French). Unreadable files and already converted ROMs are refused.

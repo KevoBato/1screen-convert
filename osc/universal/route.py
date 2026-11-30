@@ -46,9 +46,13 @@ PLANS = {
          "No GBA-style menus (those are verified on the French HeartGold only)")),
     UNIVERSAL_SWAP: Plan(
         UNIVERSAL_SWAP, "L+R screen swap (any DS game)",
-        ("Press L and R together to show the other screen on top; press again to come back",),
+        ("Press L and R together to show the other screen on top; press again to come back",
+         "Platinum (any language): in battle, the command, move, bag and party screens come to the top "
+         "by themselves; L+R still swaps",
+         "Black and White, Black 2 and White 2 (any language): same in battle; L+R still swaps",),
         ("Experimental: this exact file was never tested",
-         "Menus are not redrawn: when the game needs the bottom screen, press L+R",
+         "Battle auto-swap checked on French Platinum, Black and Black 2 only (White, White 2: same code, untried)",
+         "Menus are not redrawn: outside battle, when the game needs the bottom screen, press L+R",
          "Touch-only screens still need a touch screen",
          "DSi-enhanced games are produced for DS mode")),
 }
