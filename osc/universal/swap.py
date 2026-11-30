@@ -31,6 +31,7 @@ IRQ_FIRST = 0xE92D4000                     # stmdb sp!, {lr}
 ITCM_START, ITCM_END = 0x01FF8000, 0x02000000
 STUB_ADDR = 0x01FFFF00                     # 256 derniers octets de l'ITCM
 STUB_SPACE = ITCM_END - STUB_ADDR
+STUB_MAX = 0x400                           # programme de bascule automatique : au plus 1 Ko en haut de l'ITCM
 TWL_SDK = 0x05000000                       # SDK TWL : entrees d'autochargement de 16 octets
 
 
@@ -153,7 +154,10 @@ class Auto:
 
     `table` : adresse de la table des overlays charges du jeu (`entries` paires {id, actif} de 2 mots) ; ou, si
     `ptr` : la table est a l'adresse lue en `[[ptr] + ptr_off]` (structure allouee par le jeu, Noire/Blanche).
-    `need_b` : en plus, au moins un de ces bits de DISPCNT du moteur du bas doit etre actif (0 = sans condition)."""
+    `need_b` : en plus, au moins un de ces bits de DISPCNT du moteur du bas doit etre actif (0 = sans condition).
+    `menu_ids` : overlays qui basculent sans condition sur DISPCNT (menus hors combat).
+    `flip` : overlays dont le choix d'ecran est inverse dans la ROM (sites POWCNT1 de 1ScreenHGSS, `onescreen.sites`) :
+    le jeu y met lui-meme l'ecran interactif en haut."""
     family: str
     table: int
     entries: int
@@ -161,6 +165,8 @@ class Auto:
     ptr: int = 0
     ptr_off: int = 0
     need_b: int = 0
+    menu_ids: tuple = ()
+    flip: tuple = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -173,6 +179,8 @@ class AutoFamily:
     kind: str = "table"                    # "table" : litteraux = regions ; "ptr" : litteral = pointeur global
     ptr_off: int = 0
     need_b: int = 0
+    menu_ids: tuple = ()
+    flip: tuple = ()
 
 
 # Platine (CPU*, toutes langues) : verifie en jeu (sessions PT-EXP-3) : combat, saisie des commandes = 14, sac et
@@ -185,14 +193,23 @@ AUTO_FAMILIES = {
 # est l'adresse du pointeur global. Combat = 93 (moteur) / 94 ; l'ecran du bas est utile (saisie, attaques, sac,
 # equipe) quand son calque BG0 est actif ; pendant les animations il n'affiche que BG2/BG3 (fond Poke Ball).
 # Verifie en jeu sur Noire FR (NR-EXP-1..3, NR-SONDE-1) ; Blanche : meme code, non essayee.
-_BW = AutoFamily("Black/White", bytes.fromhex("08009fe5000090e50c0090e51eff2fe1"), 3, 8, (93, 94), "ptr", 4, 0x100)
+# Hors combat : sac 70 et equipe 91 mettent eux-memes leur liste (moteur A) en bas (un site CLR chacun) : inverses
+# dans la ROM, comme Noire 2.
+_BW = AutoFamily("Black/White", bytes.fromhex("08009fe5000090e50c0090e51eff2fe1"), 3, 8, (93, 94), "ptr", 4, 0x100,
+                 flip=(70, 91))
 AUTO_FAMILIES.update({"IRB": _BW, "IRA": _BW})
 # Noire 2 / Blanche 2 (IRE*, IRD*) : meme gestionnaire GFL, accesseurs compiles en Thumb (`cmp r0,#0/1/2 ; beq` puis
 # trois `ldr r0,=g ; ldr r0,[r0] ; ldr r0,[r0,#4/8/0xC] ; bx lr`, litteral juste apres) ; g = 0x021418A0 en Noire 2 FR.
 # Regions de 20, 4 et 4 paires contigues (releve N2-AUTO-1), soit 28 paires lues d'un bloc depuis la region 0.
-# Combat = 167 (serveur) / 168 (vue et saisie, ecran du bas).
+# Combat = 167 (serveur) / 168 (vue et saisie, ecran du bas). Hors combat (releve N2-MENUS-1) : sac 142 et equipe 165
+# mettent eux-memes le moteur A (leur liste) en bas (un site CLR chacun) : ces sites sont inverses dans la ROM, ce qui
+# evite l'angle mort du suivi (le jeu reecrit la valeur que nous venons d'ecrire). Le resume (207) montre deja ses
+# pages (memo, stats, capacites) en haut : rien a faire (et une bascule par le programme y est inoperante : la
+# fonction commune de l'ARM9 qui fixe l'ecran recree l'angle mort, essai N2-MENUS-4). Menu X (bas, pas d'overlay
+# propre : 65 reste charge apres fermeture) : L+R. Verifie en jeu : N2-MENUS-3.
 _B2W2 = AutoFamily("Black 2/White 2", bytes.fromhex(
-    "002803d0012805d0022807d00548006840687047034800688068704701480068c0687047"), 1, 28, (167, 168), "ptr", 4, 0x100)
+    "002803d0012805d0022807d00548006840687047034800688068704701480068c0687047"), 1, 28, (167, 168), "ptr", 4, 0x100,
+    flip=(142, 165))
 AUTO_FAMILIES.update({"IRE": _B2W2, "IRD": _B2W2})
 STATE_AUTO = (0x300, 0, 1, 0)              # touches precedentes, bascule manuelle, dernier bit ecrit (1 = aucun), bit du jeu
 
@@ -207,12 +224,12 @@ def find_auto(code: str, arm9: bytes, base: int):
         ptr = struct.unpack_from("<I", arm9, at)[0]
         if not base <= ptr < 0x02400000 or ptr % 4:
             return None
-        return Auto(fam.name, 0, fam.regions * fam.slots, fam.ids, ptr, fam.ptr_off, fam.need_b)
+        return Auto(fam.name, 0, fam.regions * fam.slots, fam.ids, ptr, fam.ptr_off, fam.need_b, fam.menu_ids, fam.flip)
     pointers = struct.unpack_from(f"<{fam.regions}I", arm9, at)
     step = fam.slots * 8
     if any(p != pointers[0] + step * i for i, p in enumerate(pointers)) or not base <= pointers[0] < 0x02400000:
         return None
-    return Auto(fam.name, pointers[0], fam.regions * fam.slots, fam.ids)
+    return Auto(fam.name, pointers[0], fam.regions * fam.slots, fam.ids, menu_ids=fam.menu_ids, flip=fam.flip)
 
 
 def build_auto_stub(irq_addr: int, auto: Auto, base: int = STUB_ADDR) -> bytes:
@@ -254,6 +271,11 @@ def build_auto_stub(irq_addr: int, auto: Auto, base: int = STUB_ADDR) -> bytes:
     labels["loop"] = len(code)
     emit(ldr(IP, 3, 4)); emit(ldr_post(0, 3, 8))
     emit(cmp_imm(IP, 0)); emit_b("next", "eq")
+    if auto.menu_ids:                      # menus : bascule sans condition sur l'affichage du bas
+        emit(cmp_imm(0, auto.menu_ids[0]))
+        for ovid in auto.menu_ids[1:]:
+            emit(cond(cmp_imm(0, ovid), "ne"))
+        emit_b("menu_hit", "eq")
     emit(cmp_imm(0, auto.ids[0]))
     for ovid in auto.ids[1:]:
         emit(cond(cmp_imm(0, ovid), "ne"))
@@ -263,8 +285,14 @@ def build_auto_stub(irq_addr: int, auto: Auto, base: int = STUB_ADDR) -> bytes:
         emit(cond(eor(2, 2, 1), "eq")); emit_b("found", "eq")
     labels["next"] = len(code)
     emit(subs(4, 4, 1)); emit_b("loop", "ne")
-    if auto.need_b:                        # overlay present : il faut aussi l'ecran du bas en mode « saisie »
+    if auto.need_b or auto.menu_ids:
         emit_b("found")
+    if auto.menu_ids:
+        labels["menu_hit"] = len(code)
+        emit(eor(2, 2, 1))
+        if auto.need_b:
+            emit_b("found")
+    if auto.need_b:                        # overlay present : il faut aussi l'ecran du bas en mode « saisie »
         labels["hit"] = len(code)
         emit(mov(IP, 0x04000000)); emit(add(IP, IP, 0x1000)); emit(ldr(IP, IP, 0))
         emit(tst(IP, auto.need_b)); emit(cond(eor(2, 2, 1), "ne"))
@@ -292,13 +320,25 @@ def build_auto_stub(irq_addr: int, auto: Auto, base: int = STUB_ADDR) -> bytes:
         else:
             code[index] = branch(at, base + 4 * labels[label], kind)
     blob = struct.pack(f"<{len(code)}I", *code)
-    if len(blob) > STUB_SPACE:
+    if len(blob) > ITCM_END - base:
         raise AssertionError("programme trop long")
     return blob
 
 
+def stub_base(layout_or_auto) -> int:
+    """Adresse du programme : les 256 derniers octets de l'ITCM, ou plus bas par pas de 256 si la bascule
+    automatique (listes d'overlays plus longues) ne tient pas ; au plus STUB_MAX octets."""
+    auto = getattr(layout_or_auto, "auto", layout_or_auto)
+    if not auto:
+        return STUB_ADDR
+    size = len(build_auto_stub(0x01FF8000, auto, ITCM_END - STUB_MAX))
+    return ITCM_END - max(STUB_SPACE, -(-size // 0x100) * 0x100)
+
+
 def stub_for(layout) -> bytes:
-    return build_auto_stub(layout.irq_addr, layout.auto) if layout.auto else build_stub(layout.irq_addr)
+    if not layout.auto:
+        return build_stub(layout.irq_addr)
+    return build_auto_stub(layout.irq_addr, layout.auto, stub_base(layout))
 
 
 # ------------------------------------------------------------------------------------------------ analyse
@@ -364,33 +404,76 @@ def analyse(header: bytes, arm9: bytes, overlays: dict) -> Layout:
         irq_addr = base + irq_off if irq_off < ast - base else None
     if irq_addr is None:
         raise Unsupported("IRQ_HANDLER_NOT_FOUND", "gestionnaire hors d'une zone chargee")
-    for ram, size, bss, _ in entries:
-        if ram < ITCM_END and ram + size + bss > STUB_ADDR:
-            raise Unsupported("ITCM_TOP_USED", "le haut de l'ITCM est deja charge par le jeu")
-    for ovid, (ram, size) in overlays.items():
-        if ram < ITCM_END and ram + size > STUB_ADDR:
-            raise Unsupported("ITCM_TOP_USED", f"l'overlay {ovid} occupe le haut de l'ITCM")
     if struct.unpack_from("<I", arm9, irq_off)[0] != IRQ_FIRST:
         raise Unsupported("IRQ_HANDLER_NOT_FOUND", "premiere instruction inattendue")
-    return Layout(code, title, base, mp, esz, entries, irq_off, irq_addr, header[0x12] != 0,
-                  find_auto(code, arm9, base))
+    auto = find_auto(code, arm9, base)
+    start = stub_base(auto)
+
+    def free(at):
+        return (all(not (ram < ITCM_END and ram + size + bss > at) for ram, size, bss, _ in entries)
+                and all(not (ram < ITCM_END and ram + size > at) for ram, size in overlays.values()))
+    if auto and start != STUB_ADDR and not free(start):
+        auto, start = None, STUB_ADDR                              # programme long sans place : L+R seul
+    for ram, size, bss, _ in entries:
+        if ram < ITCM_END and ram + size + bss > start:
+            raise Unsupported("ITCM_TOP_USED", "le haut de l'ITCM est deja charge par le jeu")
+    for ovid, (ram, size) in overlays.items():
+        if ram < ITCM_END and ram + size > start:
+            raise Unsupported("ITCM_TOP_USED", f"l'overlay {ovid} occupe le haut de l'ITCM")
+    return Layout(code, title, base, mp, esz, entries, irq_off, irq_addr, header[0x12] != 0, auto)
 
 
 def patch_arm9(arm9: bytes, layout: Layout) -> bytes:
     """ARM9 decompresse -> ARM9 avec la couche universelle (toujours stocke decompresse)."""
     a9 = bytearray(arm9)
     stub = stub_for(layout)
-    struct.pack_into("<I", a9, layout.irq_offset, branch(layout.irq_addr, STUB_ADDR))
+    at = stub_base(layout)
+    struct.pack_into("<I", a9, layout.irq_offset, branch(layout.irq_addr, at))
     al, ale = struct.unpack_from("<2I", a9, layout.modparams)
     insert_at = al - layout.base
     a9[insert_at:insert_at] = stub
     # SDK TWL : 3e champ a 0 (avec l'adresse de chargement, Noire reste sur un ecran blanc, essai NOIRE-SWAP-1)
-    entry = (struct.pack("<4I", STUB_ADDR, len(stub), 0, 0) if layout.entry_size == 16
-             else struct.pack("<3I", STUB_ADDR, len(stub), 0))
+    entry = (struct.pack("<4I", at, len(stub), 0, 0) if layout.entry_size == 16
+             else struct.pack("<3I", at, len(stub), 0))
     a9 += entry
     struct.pack_into("<2I", a9, layout.modparams, al + len(stub), ale + len(stub) + len(entry))
     struct.pack_into("<I", a9, layout.modparams + 0x14, 0)          # compressed_static_end : decompresse
     return bytes(a9)
+
+
+def _sites():
+    import sys
+    from .. import vendor
+    root = str(vendor.VENDOR_ROOT)
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from onescreen import sites
+    return sites
+
+
+def flip_overlays(rom, ids) -> tuple:
+    """Inverse les sites POWCNT1 des overlays `ids` (stockes ensuite decompresses) ; rend les overlays modifies.
+    Un overlay sans site reconnu est laisse tel quel."""
+    import ndspy.code
+    sites = _sites()
+    overlays = rom.loadArm9Overlays()
+    done = []
+    for ovid in ids:
+        ov = overlays.get(ovid)
+        if ov is None:
+            continue
+        buf = bytearray(ov.data)
+        found = sites.find([(f"ov{ovid:03d}", ov.ramAddress, bytes(buf))])
+        if not found:
+            continue
+        sites.apply(buf, found)
+        ov.data = bytes(buf)
+        ov.compressed = False
+        rom.files[ov.fileID] = ov.save(compress=False)
+        done.append(ovid)
+    if done:
+        rom.arm9OverlayTable = ndspy.code.saveOverlayTable(overlays)
+    return tuple(done)
 
 
 def apply(rom_bytes: bytes, log=lambda *_: None) -> tuple:
@@ -409,12 +492,15 @@ def apply(rom_bytes: bytes, log=lambda *_: None) -> tuple:
     except Exception as exc:                                       # ROM illisible : refus, jamais une exception brute
         raise Unsupported("NOT_A_DS_ROM", f"ROM illisible ({type(exc).__name__})") from exc
     layout = analyse(rom_bytes[:0x200], arm9, overlays)
-    log(f"{layout.code} {layout.title} : gestionnaire {layout.irq_addr:#010x}, couche a {STUB_ADDR:#010x}")
+    log(f"{layout.code} {layout.title} : gestionnaire {layout.irq_addr:#010x}, couche a {stub_base(layout):#010x}")
     if layout.auto:
         log(f"bascule automatique {layout.auto.family} : "
             + (f"pointeur {layout.auto.ptr:#010x}" if layout.auto.ptr else f"table {layout.auto.table:#010x}")
-            + f", overlays {layout.auto.ids}")
+            + f", overlays {layout.auto.ids}" + (f", menus {layout.auto.menu_ids}" if layout.auto.menu_ids else ""))
     rom.arm9 = patch_arm9(arm9, layout)
+    if layout.auto and layout.auto.flip:
+        flipped = flip_overlays(rom, layout.auto.flip)
+        log(f"ecran interactif en haut (sites inverses) : overlays {flipped}")
     out = bytearray(rom.save())
     if layout.twl:                                                 # zone DSi retiree par la reecriture : mode DS
         out[0x12] = 0

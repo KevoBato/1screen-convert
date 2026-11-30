@@ -49,9 +49,11 @@ PLANS = {
         ("Press L and R together to show the other screen on top; press again to come back",
          "Platinum (any language): in battle, the command, move, bag and party screens come to the top "
          "by themselves; L+R still swaps",
-         "Black and White, Black 2 and White 2 (any language): same in battle; L+R still swaps",),
+         "Black and White, Black 2 and White 2 (any language): same in battle, and the bag and party lists are on "
+         "top outside battle too; L+R still swaps",),
         ("Experimental: this exact file was never tested",
-         "Battle auto-swap checked on French Platinum, Black and Black 2 only (White, White 2: same code, untried)",
+         "Auto-swap checked on French Platinum, Black and Black 2 only (White, White 2: same code, untried)",
+         "Black / Black 2: the X menu itself stays on the other screen (press L+R)",
          "Menus are not redrawn: outside battle, when the game needs the bottom screen, press L+R",
          "Touch-only screens still need a touch screen",
          "DSi-enhanced games are produced for DS mode")),

@@ -146,8 +146,8 @@ FEATURES_GENERIC = {
 # lr-swap avec bascule automatique en combat (familles de osc.universal.swap.AUTO_FAMILIES : Platine, Noire/Blanche,
 # Noire 2/Blanche 2) ; si la signature manque (romhack), le moteur retombe sur L+R seul, d'ou « when recognised ».
 FEATURES_LR_AUTO = (("ok", "Plays on one screen: L+R shows the other screen"),
-                    ("ok", "In battle, the command, move, bag and party screens come to the top by themselves "
-                           "(when the game is recognised)"),
+                    ("ok", "Battle menus come to the top by themselves; in Black / Black 2, the bag and party "
+                           "too (when the game is recognised)"),
                     ("warn", "Outside battle, press L+R when the game needs the bottom screen"),
                     ("warn", "Experimental: keep a copy of your saves before playing"))
 

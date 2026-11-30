@@ -403,7 +403,7 @@ class FindAuto(unittest.TestCase):
 
 DISPCNT_B = 0x04001000
 GLOBAL, STRUCT, BW_TABLE = 0x02146938, 0x0221605C, 0x0221606C
-BW = swap.Auto("Black/White", 0, 24, (93, 94), GLOBAL, 4, 0x100)
+BW = swap.Auto("Black/White", 0, 24, (93, 94), GLOBAL, 4, 0x100, flip=(70, 91))
 
 
 class AutoSwapBlack(unittest.TestCase):
@@ -471,15 +471,16 @@ class AutoSwapBlack(unittest.TestCase):
 
 
 B2_GLOBAL, B2_STRUCT, B2_TABLE = 0x021418A0, 0x021FFAD0, 0x021FFAE0
-B2 = swap.Auto("Black 2/White 2", 0, 28, (167, 168), B2_GLOBAL, 4, 0x100)
+B2 = swap.Auto("Black 2/White 2", 0, 28, (167, 168), B2_GLOBAL, 4, 0x100, flip=(142, 165))
 
 
 class AutoSwapBlack2(unittest.TestCase):
     """Noire 2 : meme mecanisme que Noire, regions 20/4/4 (28 paires) ; releve N2-AUTO-1 (combat 167-170)."""
 
     def setUp(self):
-        stub = swap.build_auto_stub(0x01FF8000, B2)
-        self.mem = {swap.STUB_ADDR + 4 * i: w for i, w in enumerate(struct.unpack(f"<{len(stub) // 4}I", stub))}
+        self.base = swap.stub_base(B2)
+        stub = swap.build_auto_stub(0x01FF8000, B2, self.base)
+        self.mem = {self.base + 4 * i: w for i, w in enumerate(struct.unpack(f"<{len(stub) // 4}I", stub))}
         self.mem[B2_GLOBAL], self.mem[B2_STRUCT + 4] = B2_STRUCT, B2_TABLE
         self.load((12, 27, 35, 36, 33, 74, 112, 66, 80))             # terrain releve en jeu
         self.io = {KEYINPUT: 0x3FF, POWCNT1: 0x820F, DISPCNT_B: 0x00011713}
@@ -493,11 +494,21 @@ class AutoSwapBlack2(unittest.TestCase):
 
     def irq(self, keys=0x3FF):
         self.io[KEYINPUT] = keys
-        self.assertEqual(self.cpu.run(swap.STUB_ADDR, 0x01FF8004, limit=700), 0x01FF8004)
+        self.assertEqual(self.cpu.run(self.base, 0x01FF8004, limit=700), 0x01FF8004)
         self.assertEqual(self.cpu.stack, [])
 
     def test_fits(self):
-        self.assertLessEqual(len(swap.build_auto_stub(0x01FF80F0, B2)), swap.STUB_SPACE)
+        self.assertLessEqual(len(swap.build_auto_stub(0x01FF80F0, B2, self.base)), swap.ITCM_END - self.base)
+
+    def test_bag_and_party_are_flipped_in_the_rom_not_at_run_time(self):
+        self.assertEqual(B2.flip, (142, 165))
+        self.assertFalse(set(B2.flip) & set(B2.menu_ids))            # sinon le XOR annulerait l'inversion
+        for ovid, swapped in ((142, False), (165, False), (207, False)):  # resume : deja en haut
+            self.load((12, 27, ovid))
+            self.io[DISPCNT_B] = 0x00011C13
+            self.irq()
+            self.assertEqual(self.io[POWCNT1], 0x020F if swapped else 0x820F, ovid)
+
 
     def test_field_is_left_alone_even_with_bg0(self):
         self.irq()
@@ -530,6 +541,118 @@ class AutoSwapBlack2(unittest.TestCase):
         self.assertIsNone(swap.find_auto("IRBF", bytes(body), 0x02004000))   # signature de Noire absente
         body[0x200:0x200 + len(sig)] = sig                                   # ambigue : rien
         self.assertIsNone(swap.find_auto("IREF", bytes(body), 0x02004000))
+
+
+def clr_overlay():
+    """Overlay Thumb synthetique : `POWCNT1 &= ~0x8000` (famille CLR de onescreen.sites)."""
+    code = struct.pack("<8H", 0x4803, 0x4904, 0x8802, 0x4011, 0x8001, 0x4770, 0x46C0, 0x46C0)
+    return code + struct.pack("<2I", 0x04000304, 0xFFFF7FFF)
+
+
+class FlipOverlays(unittest.TestCase):
+    """Inversion des sites dans la ROM (Noire 2 : sac, equipe) : un overlay modifie, les autres intacts."""
+
+    class Ov:
+        def __init__(self, data, file_id):
+            self.data, self.ramAddress, self.fileID, self.compressed = data, 0x02199000, file_id, True
+
+        def save(self, compress=False):
+            return b"SAVED" + self.data
+
+    class Rom:
+        def __init__(self, ovs):
+            self.ovs, self.files, self.arm9OverlayTable = ovs, {}, b""
+
+        def loadArm9Overlays(self):
+            return self.ovs
+
+    def test_the_clr_site_becomes_a_set(self):
+        from unittest import mock
+        rom = self.Rom({142: self.Ov(clr_overlay(), 7), 165: self.Ov(b"\0" * 32, 8), 300: self.Ov(clr_overlay(), 9)})
+        with mock.patch("ndspy.code.saveOverlayTable", return_value=b"TABLE"):
+            self.assertEqual(swap.flip_overlays(rom, (142, 165)), (142,))         # 165 : aucun site, intact
+        data = rom.ovs[142].data
+        self.assertEqual(struct.unpack_from("<I", data, 0x14)[0], 0x8000)         # masque -> bit 15
+        self.assertEqual(struct.unpack_from("<H", data, 6)[0] & 0xFFC0, 0x4300)  # ANDS -> ORRS
+        self.assertFalse(rom.ovs[142].compressed)
+        self.assertEqual(rom.files, {7: b"SAVED" + data})
+        self.assertEqual(rom.ovs[300].data, clr_overlay())                       # hors liste : intact
+        self.assertEqual(rom.arm9OverlayTable, b"TABLE")
+
+    def test_nothing_to_flip_leaves_the_table_alone(self):
+        rom = self.Rom({142: self.Ov(b"\0" * 32, 7)})
+        self.assertEqual(swap.flip_overlays(rom, (142, 999)), ())
+        self.assertEqual((rom.files, rom.arm9OverlayTable), ({}, b""))
+
+
+MENUS = (142, 165, 207, 101, 102, 103, 104, 105, 106, 107, 108, 109)          # liste longue : programme > 256 o
+B2M = swap.Auto("Black 2/White 2", 0, 28, (167, 168), B2_GLOBAL, 4, 0x100, MENUS)
+
+
+class MenuSwap(unittest.TestCase):
+    """Menus hors combat : bascule sans condition sur DISPCNT ; programme long place plus bas dans l'ITCM."""
+
+    def setUp(self):
+        self.base = swap.stub_base(B2M)
+        stub = swap.build_auto_stub(0x01FF8000, B2M, self.base)
+        self.mem = {self.base + 4 * i: w for i, w in enumerate(struct.unpack(f"<{len(stub) // 4}I", stub))}
+        self.mem[B2_GLOBAL], self.mem[B2_STRUCT + 4] = B2_STRUCT, B2_TABLE
+        self.io = {KEYINPUT: 0x3FF, POWCNT1: 0x820F, DISPCNT_B: 0x00011C13}   # BG0 du bas eteint
+        self.cpu = Arm(self.mem, self.io)
+        self.load(())
+
+    def load(self, ids):
+        for slot in range(28):
+            self.mem[B2_TABLE + 8 * slot], self.mem[B2_TABLE + 8 * slot + 4] = 0, 0
+        for i, ovid in enumerate((12, 27) + tuple(ids)):
+            self.mem[B2_TABLE + 8 * i], self.mem[B2_TABLE + 8 * i + 4] = ovid, 1
+
+    def irq(self, keys=0x3FF):
+        self.io[KEYINPUT] = keys
+        self.assertEqual(self.cpu.run(self.base, 0x01FF8004, limit=900), 0x01FF8004)
+        self.assertEqual(self.cpu.stack, [])
+
+    def test_the_long_program_goes_lower_but_stays_in_the_last_kilobyte(self):
+        self.assertLess(self.base, swap.STUB_ADDR)
+        self.assertGreaterEqual(self.base, swap.ITCM_END - swap.STUB_MAX)
+        self.assertEqual(self.base % 0x100, 0)
+        self.assertEqual(swap.stub_base(BW), swap.STUB_ADDR)                      # court : inchange
+        self.assertEqual(swap.stub_base(None), swap.STUB_ADDR)
+
+    def test_a_menu_comes_up_without_bg0_and_goes_back(self):
+        for ids, swapped in (((), False), ((MENUS[0],), True), ((MENUS[-1],), True), ((), False)):
+            self.load(ids)
+            self.irq()
+            self.assertEqual(self.io[POWCNT1], 0x020F if swapped else 0x820F, ids)
+
+    def test_battle_keeps_its_bg0_rule(self):
+        self.load((167, 168))
+        self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x820F)
+        self.io[DISPCNT_B] = 0x00011713
+        self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x020F)
+
+    def test_l_plus_r_xors_with_a_menu(self):
+        self.load((MENUS[1],))
+        self.irq(); self.irq(0x0FF); self.irq()
+        self.assertEqual(self.io[POWCNT1], 0x820F)
+
+    def test_no_room_for_the_long_program_means_plain_lr(self):
+        from unittest import mock
+        header, arm9, ovs = synthetic_arm9()
+        sig = bytes.fromhex("0bad0bad5eed5eed")
+        body = bytearray(arm9)
+        body[0x300:0x300 + len(sig)] = sig
+        struct.pack_into("<I", body, 0x300 + len(sig), B2_GLOBAL)
+        fam = swap.AutoFamily("Test", sig, 1, 28, (167, 168), "ptr", 4, 0x100, MENUS)
+        with mock.patch.dict(swap.AUTO_FAMILIES, {"ZZZ": fam}):
+            lay = swap.analyse(header, bytes(body), {1: (0x021D0000, 0x1000)})
+            self.assertEqual(lay.auto.menu_ids, MENUS)
+            self.assertLess(swap.stub_base(lay), swap.STUB_ADDR)
+            lay = swap.analyse(header, bytes(body), {1: (swap.STUB_ADDR - 0x80, 0x40)})   # zone prise : L+R seul
+            self.assertIsNone(lay.auto)
+            self.assertEqual(swap.stub_base(lay), swap.STUB_ADDR)
 
 
 class GenericFeatures(unittest.TestCase):

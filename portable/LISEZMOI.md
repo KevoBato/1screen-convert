@@ -18,7 +18,7 @@ Le détail, sortie par sortie, est dans **`COMPATIBILITE.md`**.
 | Voie | Fichiers | Résultat |
 |---|---|---|
 | `1screenhgss-generic` | HeartGold / SoulSilver dans toute langue, et romhacks qui gardent leur code de menus et de combat | menus, combats et questions sur l'écran du haut (transformation 1ScreenHGSS) |
-| `lr-swap` | tout autre jeu DS du SDK Nintendo : Platine, Noire/Blanche, Noire 2/Blanche 2, romhacks, jeux non Pokémon | **L+R** montre l'autre écran. **Platine, Noire/Blanche, Noire 2/Blanche 2** : en combat, les écrans de commande, d'attaques, de sac et d'équipe viennent **seuls** en haut (L+R inverse toujours) |
+| `lr-swap` | tout autre jeu DS du SDK Nintendo : Platine, Noire/Blanche, Noire 2/Blanche 2, romhacks, jeux non Pokémon | **L+R** montre l'autre écran. **Platine, Noire/Blanche, Noire 2/Blanche 2** : en combat, les écrans de commande, d'attaques, de sac et d'équipe viennent **seuls** en haut (L+R inverse toujours) ; Noire/Noire 2 : hors combat aussi, le sac et l'équipe s'affichent en haut (le menu X reste en bas : L+R) |
 
 Sans référence pour votre fichier exact, le moteur le convertit deux fois et vérifie que les deux résultats sont identiques. Les fichiers illisibles et les ROM déjà converties sont refusés, avec une explication.
 
@@ -108,7 +108,7 @@ Codes de sortie : **0** réussite, **1** diagnostic en échec, **2** refus, **3*
 
 - La sortie par défaut, `crossover-x7`, est qualifiée seulement sur un début de partie, sur PC Windows, avec melonDS 1.1 et DeSmuME 0.9.13.
 - Les sorties expérimentales, x8 comprise, ne sont pas validées en jeu.
-- Voie générique : aucun résultat de référence pour votre fichier. La bascule automatique en combat n'a été essayée que sur les premiers combats de Platine, Noire et Noire 2 français (melonDS) ; Blanche et Blanche 2 ont le même code, sans essai. Hors combat, `lr-swap` ne redessine rien : appuyez sur L+R quand le jeu a besoin de l'écran du bas.
+- Voie générique : aucun résultat de référence pour votre fichier. La bascule automatique n'a été essayée que sur les premiers combats de Platine, Noire et Noire 2 français, et sur le sac, l'équipe et le résumé de Noire et Noire 2 (melonDS) ; Blanche et Blanche 2 ont le même code, sans essai. Ailleurs, `lr-swap` ne redessine rien : appuyez sur L+R quand le jeu a besoin de l'écran du bas.
 - Il faut un Python 3.12 avec `ndspy` 4.2.0. Aucun exécutable autonome n'est fourni.
 - Une fenêtre de console accompagne la fenêtre de l'application.
 
