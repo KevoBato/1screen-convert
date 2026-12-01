@@ -157,7 +157,9 @@ class Auto:
     `need_b` : en plus, au moins un de ces bits de DISPCNT du moteur du bas doit etre actif (0 = sans condition).
     `menu_ids` : overlays qui basculent sans condition sur DISPCNT (menus hors combat).
     `flip` : overlays dont le choix d'ecran est inverse dans la ROM (sites POWCNT1 de 1ScreenHGSS, `onescreen.sites`) :
-    le jeu y met lui-meme l'ecran interactif en haut."""
+    le jeu y met lui-meme l'ecran interactif en haut.
+    `a9_patches` : retouches de l'ARM9 (signature unique, decalage dans la signature, nouveaux octets).
+    `wide_d` : menu de commandes D elargi de HGSS, transparent (`wide_d.WideD`, Noire / Blanche), ou None."""
     family: str
     table: int
     entries: int
@@ -167,6 +169,8 @@ class Auto:
     need_b: int = 0
     menu_ids: tuple = ()
     flip: tuple = ()
+    a9_patches: tuple = ()
+    wide_d: object = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -181,12 +185,20 @@ class AutoFamily:
     need_b: int = 0
     menu_ids: tuple = ()
     flip: tuple = ()
+    a9_patches: tuple = ()
 
 
 # Platine (CPU*, toutes langues) : verifie en jeu (sessions PT-EXP-3) : combat, saisie des commandes = 14, sac et
 # equipe du combat = 13 ; animations et messages = 12 (rien a faire). Equipe, resume, sac hors combat : deja en haut.
+# Hors combat, les ecrans choisissent la place du moteur A par un octet du systeme (+5 de la structure globale) qu'
+# applique une fonction commune de l'ARM9 (ldr r0,=sys ; ldr r2,=POWCNT1 ; ldrb r0,[r0,#5] ; cmp r0,#0 ; bne CLR ;
+# SET... ; CLR...). 1 = moteur A (l'interface) en bas : clavier des noms (ARM9, aucun overlay propre, releve PT-T8-3)
+# et une vingtaine d'autres ecrans. Le saut vers CLR est neutralise : l'interface vient en haut, comme l'inversion
+# des sites de 1ScreenHGSS ; les ecrans a 0 (terrain, combat, menus) ne changent pas.
+_PT_SCREEN = bytes.fromhex("0748084a4079002804d11188d00a08431080704711880448084010807047")
 AUTO_FAMILIES = {
-    "CPU": AutoFamily("Platinum", bytes.fromhex("002803d0012803d0022803d0024870470248704702487047"), 3, 8, (13, 14)),
+    "CPU": AutoFamily("Platinum", bytes.fromhex("002803d0012803d0022803d0024870470248704702487047"), 3, 8, (13, 14),
+                      a9_patches=((_PT_SCREEN, 8, bytes.fromhex("c046")),)),
 }
 # Noire / Blanche (IRB*, IRA*) : gestionnaire GFL (gfl_overlay.c), structure allouee : +0 tailles (16, 4, 4), +4/+8/+C
 # regions contigues de paires {id, actif} ; le litteral apres `ldr r0,=g ; ldr r0,[r0] ; ldr r0,[r0,#0xC] ; bx lr`
@@ -214,6 +226,16 @@ AUTO_FAMILIES.update({"IRE": _B2W2, "IRD": _B2W2})
 STATE_AUTO = (0x300, 0, 1, 0)              # touches precedentes, bascule manuelle, dernier bit ecrit (1 = aucun), bit du jeu
 
 
+def _a9_patches(fam: AutoFamily, arm9: bytes) -> tuple:
+    """Retouches de la famille dont la signature est unique dans cet ARM9 : ((decalage, octets), ...) ; une
+    signature absente ou ambigue (romhack, autre version) est ignoree, le reste de la conversion ne change pas."""
+    out = []
+    for sig, off, new in fam.a9_patches:
+        if arm9.count(sig) == 1:
+            out.append((arm9.find(sig) + off, new))
+    return tuple(out)
+
+
 def find_auto(code: str, arm9: bytes, base: int):
     """Auto pour ce jeu, ou None (famille inconnue, signature absente ou ambigue, table non contigue)."""
     fam = AUTO_FAMILIES.get(code[:3])
@@ -224,12 +246,14 @@ def find_auto(code: str, arm9: bytes, base: int):
         ptr = struct.unpack_from("<I", arm9, at)[0]
         if not base <= ptr < 0x02400000 or ptr % 4:
             return None
-        return Auto(fam.name, 0, fam.regions * fam.slots, fam.ids, ptr, fam.ptr_off, fam.need_b, fam.menu_ids, fam.flip)
+        return Auto(fam.name, 0, fam.regions * fam.slots, fam.ids, ptr, fam.ptr_off, fam.need_b, fam.menu_ids,
+                    fam.flip, _a9_patches(fam, arm9))
     pointers = struct.unpack_from(f"<{fam.regions}I", arm9, at)
     step = fam.slots * 8
     if any(p != pointers[0] + step * i for i, p in enumerate(pointers)) or not base <= pointers[0] < 0x02400000:
         return None
-    return Auto(fam.name, pointers[0], fam.regions * fam.slots, fam.ids, menu_ids=fam.menu_ids, flip=fam.flip)
+    return Auto(fam.name, pointers[0], fam.regions * fam.slots, fam.ids, menu_ids=fam.menu_ids, flip=fam.flip,
+                a9_patches=_a9_patches(fam, arm9))
 
 
 def build_auto_stub(irq_addr: int, auto: Auto, base: int = STUB_ADDR) -> bytes:
@@ -238,7 +262,13 @@ def build_auto_stub(irq_addr: int, auto: Auto, base: int = STUB_ADDR) -> bytes:
     A chaque interruption : L+R (front d'appui) inverse la bascule manuelle ; la table des overlays charges dit si
     l'ecran du bas est l'ecran utile ; l'echange voulu = manuel XOR auto. Le bit 15 de POWCNT1 voulu par le JEU
     est suivi (toute valeur differente de la derniere que nous avons ecrite vient du jeu) et l'ecran affiche
-    vaut toujours `bit du jeu XOR echange voulu`."""
+    vaut toujours `bit du jeu XOR echange voulu`. Avec `auto.wide_d` : programme du menu D elargi (`wide_d.build`)."""
+    if auto.wide_d:
+        from . import wide_d as wd
+        blob = wd.build(irq_addr, auto, auto.wide_d, base)[0]
+        if len(blob) > ITCM_END - base:
+            raise AssertionError("programme trop long")
+        return blob
     code: list = []
     labels: dict = {}
     fix: list = []
@@ -331,7 +361,11 @@ def stub_base(layout_or_auto) -> int:
     auto = getattr(layout_or_auto, "auto", layout_or_auto)
     if not auto:
         return STUB_ADDR
-    size = len(build_auto_stub(0x01FF8000, auto, ITCM_END - STUB_MAX))
+    if auto.wide_d:
+        from . import wide_d as wd
+        size = len(wd.build(0x01FF8000, auto, auto.wide_d, ITCM_START)[0])
+    else:
+        size = len(build_auto_stub(0x01FF8000, auto, ITCM_END - STUB_MAX))
     return ITCM_END - max(STUB_SPACE, -(-size // 0x100) * 0x100)
 
 
@@ -354,6 +388,7 @@ class Layout:
     irq_addr: int
     twl: bool
     auto: object = None                    # Auto, ou None : L+R seul
+    trailer: bytes = b""                   # pied « nitrocode » de 12 o laisse dans l'ARM9 par un outil de romhack
 
 
 def _crc16(data: bytes) -> int:
@@ -377,7 +412,10 @@ def analyse(header: bytes, arm9: bytes, overlays: dict) -> Layout:
     esz = 16 if sdk >= TWL_SDK and (ale - al) % 16 == 0 else 12
     if (ale - al) % esz or not base <= al <= ale <= base + len(arm9):
         raise Unsupported("AUTOLOAD_UNREADABLE", "liste d'autochargement illisible")
-    if ale - base != len(arm9):
+    trailer = arm9[ale - base:]
+    # pied du SDK (0xDEC00621, decalage des parametres, 0) recopie dans l'ARM9 par un outil de romhack (Black 2
+    # Redux : decalage perime, ARM9 non compresse) : conserve tel quel a la fin ; toute autre donnee : refus
+    if trailer and not (len(trailer) == 12 and trailer[:4] == NITROCODE[:4] and trailer[8:] == bytes(4)):
         raise Unsupported("AUTOLOAD_NOT_LAST", "des donnees suivent la liste d'autochargement")
     entries, off = [], ast - base
     for i in range((ale - al) // esz):
@@ -420,14 +458,21 @@ def analyse(header: bytes, arm9: bytes, overlays: dict) -> Layout:
     for ovid, (ram, size) in overlays.items():
         if ram < ITCM_END and ram + size > start:
             raise Unsupported("ITCM_TOP_USED", f"l'overlay {ovid} occupe le haut de l'ITCM")
-    return Layout(code, title, base, mp, esz, entries, irq_off, irq_addr, header[0x12] != 0, auto)
+    return Layout(code, title, base, mp, esz, entries, irq_off, irq_addr, header[0x12] != 0, auto, trailer)
 
 
 def patch_arm9(arm9: bytes, layout: Layout) -> bytes:
     """ARM9 decompresse -> ARM9 avec la couche universelle (toujours stocke decompresse)."""
-    a9 = bytearray(arm9)
+    a9 = bytearray(arm9[:len(arm9) - len(layout.trailer)])
+    for off, new in (layout.auto.a9_patches if layout.auto else ()):
+        a9[off:off + len(new)] = new
     stub = stub_for(layout)
     at = stub_base(layout)
+    if layout.auto and layout.auto.wide_d:                             # lecture des touches -> remappage de la croix
+        from . import wide_d as wd
+        hook = wd.build(layout.irq_addr, layout.auto, layout.auto.wide_d, at)[1]
+        site = layout.auto.wide_d.key_site
+        a9[site:site + 4] = wd.hook_word(layout.auto.wide_d, layout.base + site, hook)
     struct.pack_into("<I", a9, layout.irq_offset, branch(layout.irq_addr, at))
     al, ale = struct.unpack_from("<2I", a9, layout.modparams)
     insert_at = al - layout.base
@@ -438,7 +483,7 @@ def patch_arm9(arm9: bytes, layout: Layout) -> bytes:
     a9 += entry
     struct.pack_into("<2I", a9, layout.modparams, al + len(stub), ale + len(stub) + len(entry))
     struct.pack_into("<I", a9, layout.modparams + 0x14, 0)          # compressed_static_end : decompresse
-    return bytes(a9)
+    return bytes(a9) + layout.trailer                              # pied remis a la fin (son decalage ne change pas)
 
 
 def _sites():
@@ -476,6 +521,90 @@ def flip_overlays(rom, ids) -> tuple:
     return tuple(done)
 
 
+def _details_place(rom, spec):
+    """Etat 2 de la barre des attaques : (bloc details, adresse, tampon) a la fin de l'overlay hote, ou None si
+    la variante n'en a pas, si la ROM n'a pas les donnees attendues ou si la place n'est pas libre en combat."""
+    from . import attack_bar, details
+    v = spec.variant
+    if v.host < 0 or not v.moves or not v.texts:
+        return None
+    try:
+        blob = details.build(rom, v.texts)
+    except Exception:                                              # textes, police ou donnees absents
+        return None
+    ovs = rom.loadArm9Overlays()
+    host = ovs.get(v.host)
+    if host is None:
+        return None
+    base = (host.ramAddress + len(host.data) + host.bssSize + 3) & ~3
+    scratch = (base + len(blob) + 31) & ~31
+    top = scratch + attack_bar.PANEL_SLOTS * 32
+    for i in v.battle:
+        o = ovs.get(i)
+        if i != v.host and o is not None and o.ramAddress < top and o.ramAddress + len(o.data) + o.bssSize > base:
+            return None
+    return blob, base, scratch
+
+
+def _actor_global(rom, spec, auto) -> int:
+    """Adresse de la variable du module de combat : pointeur de la table d'overlays (trouve par signature) plus
+    l'ecart de la variante ; gardee seulement si le code du jeu l'emploie (litteral present dans l'ARM9 ou les
+    overlays). 0 sinon : pas de details ni de couleurs des types (la barre reste)."""
+    import ndspy.codeCompression
+    if not spec.variant.moves or not getattr(auto, "ptr", 0):
+        return 0
+    g = auto.ptr + spec.variant.moves[0]
+    lit = struct.pack("<I", g)
+    blobs = [bytes(ndspy.codeCompression.decompress(rom.arm9))] + [bytes(o.data) for o in rom.loadArm9Overlays().values()]
+    return g if any(lit in b for b in blobs) else 0
+
+
+def _extend_host(rom, spec, blob):
+    """Ajoute le bloc details a la fin de l'overlay hote (son bss devient des zeros explicites) ; le tampon du
+    panneau devient le nouveau bss (mis a zero au chargement)."""
+    import ndspy.code
+    from . import attack_bar
+    ovs = rom.loadArm9Overlays()
+    o = ovs[spec.variant.host]
+    pad = spec.details - (o.ramAddress + len(o.data))
+    o.data = bytes(o.data) + bytes(pad) + blob
+    o.data += bytes(spec.scratch - (o.ramAddress + len(o.data)))
+    o.bssSize = attack_bar.PANEL_SLOTS * 32
+    o.compressed = False
+    rom.files[o.fileID] = o.save(compress=False)
+    rom.arm9OverlayTable = ndspy.code.saveOverlayTable(ovs)
+
+
+def _attach_wide_d(arm9, layout, overlays, log, rom=None):
+    """Menu D elargi (Noire / Blanche) si tout est reconnu et si le programme tient dans l'ITCM libre ; avec la
+    ROM, Etat 2 de la barre des attaques (details, touche Y) si sa variante le permet."""
+    from . import wide_d as wd
+    spec = wd.prepare(arm9, layout.base, layout.auto.family)
+    if spec is None:
+        log("menu D elargi : non reconnu, echange plein ecran")
+        return
+    used = [(ram, size + bss) for ram, size, bss, _ in layout.autoload] + list(overlays.values())
+    placed = _details_place(rom, spec) if rom is not None else None
+    actor = _actor_global(rom, spec, layout.auto) if placed else 0
+    if placed and not actor:
+        log("barre des attaques : variable du combat non confirmee, details (Y) et couleurs des types desactives")
+        placed = None
+    specs = ([dataclasses.replace(spec, details=placed[1], scratch=placed[2], actor_global=actor)] if placed else []) + [spec]
+    for s in specs:
+        candidate = dataclasses.replace(layout.auto, wide_d=s)
+        start = stub_base(candidate)
+        if not any(ram < ITCM_END and ram + size > start for ram, size in used):
+            break
+    else:
+        log("menu D elargi : ITCM occupee, echange plein ecran")
+        return
+    layout.auto = candidate
+    log(f"menu D elargi : calque BG2 transparent, lecture des touches a {layout.base + spec.key_site:#010x}")
+    if s.details:
+        log(f"barre des attaques, details (Y) : {len(placed[0])} o a {s.details:#010x} (fin de l'overlay "
+            f"{s.variant.host}), tampon {s.scratch:#010x}")
+
+
 def apply(rom_bytes: bytes, log=lambda *_: None) -> tuple:
     """ROM complete -> (ROM avec la couche universelle, Layout). Unsupported si la ROM ne s'y prete pas."""
     import ndspy.codeCompression
@@ -492,12 +621,22 @@ def apply(rom_bytes: bytes, log=lambda *_: None) -> tuple:
     except Exception as exc:                                       # ROM illisible : refus, jamais une exception brute
         raise Unsupported("NOT_A_DS_ROM", f"ROM illisible ({type(exc).__name__})") from exc
     layout = analyse(rom_bytes[:0x200], arm9, overlays)
+    if layout.auto and layout.auto.family in ("Black/White", "Black 2/White 2"):
+        _attach_wide_d(arm9, layout, overlays, log, rom)
     log(f"{layout.code} {layout.title} : gestionnaire {layout.irq_addr:#010x}, couche a {stub_base(layout):#010x}")
     if layout.auto:
         log(f"bascule automatique {layout.auto.family} : "
             + (f"pointeur {layout.auto.ptr:#010x}" if layout.auto.ptr else f"table {layout.auto.table:#010x}")
             + f", overlays {layout.auto.ids}" + (f", menus {layout.auto.menu_ids}" if layout.auto.menu_ids else ""))
+        for off, new in layout.auto.a9_patches:
+            log(f"ARM9 retouche a {layout.base + off:#010x} : {new.hex()} (interface du moteur A en haut)")
     rom.arm9 = patch_arm9(arm9, layout)
+    if layout.auto and layout.auto.wide_d:
+        from . import wide_d as wd
+        wd.patch_prompts(rom, layout.auto.wide_d, log)
+        if layout.auto.wide_d.details:
+            from . import details
+            _extend_host(rom, layout.auto.wide_d, details.build(rom, layout.auto.wide_d.variant.texts))
     if layout.auto and layout.auto.flip:
         flipped = flip_overlays(rom, layout.auto.flip)
         log(f"ecran interactif en haut (sites inverses) : overlays {flipped}")

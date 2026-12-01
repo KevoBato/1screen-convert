@@ -152,14 +152,28 @@ FEATURES_LR_AUTO = (("ok", "Plays on one screen: L+R shows the other screen"),
                     ("warn", "Experimental: keep a copy of your saves before playing"))
 
 
+# Noire / Blanche, Noire 2 / Blanche 2 (IRB, IRA, IRE, IRD) : ce qui est verifie en jeu (melonDS, versions
+# francaises, FINAL-01) et ce qui ne l'est pas ; « when recognised » : signatures du jeu (romhacks, autres
+# versions : repli sur la bascule simple, jamais une modification incertaine).
+FEATURES_GEN5 = (("ok", "Battles on top: menus redrawn, move colours, Y for details"),
+                 ("ok", "Menu X, save, bag and party come to the top"),
+                 ("warn", "Triple and rotation battles not tested yet"))
+# (la copie des sauvegardes est deja demandee par la case obligatoire de la carte « Output » : 3 points tiennent
+# dans la carte « Support », capture final01/gui/generique-pret.png)
+GEN5_CODES = ("IRB", "IRA", "IRE", "IRD")
+
+
 def generic_features(name: str, game_code: str | None) -> tuple:
     """Points resumes d'une sortie de la voie generique."""
     from ..universal import swap
+    if name == "lr-swap" and (game_code or "")[:3] in GEN5_CODES:
+        return FEATURES_GEN5
     if name == "lr-swap" and (game_code or "")[:3] in swap.AUTO_FAMILIES:
         return FEATURES_LR_AUTO
     return FEATURES_GENERIC[name]
 AFTER_CAPTION = "Everything on one screen, menus included. The bottom screen is still one L+R away."
 AFTER_CAPTION_SWAP = "One screen at a time: press L+R to show the other one. Nothing else changes."
+AFTER_CAPTION_GEN5 = "One screen: battles, menus and the save screen come to the top by themselves. L+R shows the other one."
 STEPS_GENERIC_EN = {"profile": "Game identified: generic route", "adapter_game": "Layer applicable to this game",
                     "output_size": "Fits on a DS cartridge", "output_sha256": "Second conversion identical"}
 FEATURES_EXPERIMENTAL = (("warn", "Experimental: not validated for this game"),
@@ -411,4 +425,13 @@ def build(c) -> Model:
                  problem, safe, checks, done, check_line, check_badge, arrow, progress, primary, secondary,
                  drop_title, drop_text, status_bold, status_rest,
                  bool(r is not None and getattr(r, "report_path", None) is not None),
-                 AFTER_CAPTION_SWAP if ch is not None and ch.name == "lr-swap" else AFTER_CAPTION)
+                 after_caption(ch, i))
+
+
+def after_caption(ch, i) -> str:
+    """Legende de « After conversion » : la sortie lr-swap ne change rien d'autre, sauf en Noire / Noire 2 ou
+    les combats, menus et sauvegarde viennent en haut d'eux-memes."""
+    if ch is None or ch.name != "lr-swap":
+        return AFTER_CAPTION
+    code = getattr(i, "game_code", None) or ""
+    return AFTER_CAPTION_GEN5 if code[:3] in GEN5_CODES else AFTER_CAPTION_SWAP

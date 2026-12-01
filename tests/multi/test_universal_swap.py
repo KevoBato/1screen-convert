@@ -240,6 +240,43 @@ class Layout(unittest.TestCase):
                 swap.analyse(*args)
             self.assertEqual(e.exception.code, code)
 
+    def test_a_nitrocode_footer_left_in_the_arm9_is_kept_at_the_end(self):
+        """Romhacks (Black 2 Redux) : pied de 12 o (0xDEC00621, decalage des parametres, 0) colle a l'ARM9."""
+        header, arm9, ovs = synthetic_arm9(after_list=struct.pack("<3I", 0xDEC00621, 0x100, 0))
+        lay = swap.analyse(header, arm9, ovs)
+        self.assertEqual(lay.trailer, struct.pack("<3I", 0xDEC00621, 0x100, 0))
+        out = swap.patch_arm9(arm9, lay)
+        self.assertEqual(out[-12:], lay.trailer)
+        al, ale = struct.unpack_from("<2I", out, lay.modparams)
+        self.assertEqual(ale - BASE, len(out) - 12)                      # la liste finit juste avant le pied
+        plain = swap.patch_arm9(*(lambda h, a, o: (a[:-12], swap.analyse(h, a[:-12], o)))(header, arm9, ovs))
+        self.assertEqual(out[:-12], plain)                               # meme resultat qu'un ARM9 sans pied
+        for bad in (struct.pack("<3I", 0xDEC00622, 0x100, 0), struct.pack("<3I", 0xDEC00621, 0x100, 1),
+                    struct.pack("<4I", 0xDEC00621, 0x100, 0, 0), bytes(12)):
+            with self.subTest(bad.hex()), self.assertRaises(swap.Unsupported) as e:
+                swap.analyse(header, arm9[:-12] + bad, ovs)
+            self.assertEqual(e.exception.code, "AUTOLOAD_NOT_LAST")
+
+    def test_battle_variable_is_kept_only_if_the_game_code_uses_it(self):
+        """Variable du module de combat = pointeur + ecart de la variante, confirmee par un litteral du code."""
+        import dataclasses
+        from osc.universal import wide_d
+
+        class Rom:
+            def __init__(self, arm9):
+                self.arm9 = arm9
+
+            def loadArm9Overlays(self):
+                return {}
+
+        spec = wide_d.WideD(0, 0, wide_d.B2W2)
+        auto = dataclasses.replace(swap.Auto("Black 2/White 2", 0, 28, (167, 168), 0x021418A0, 4, 0x100))
+        g = 0x021418A0 - 0x770
+        self.assertEqual(swap._actor_global(Rom(bytes(64) + struct.pack("<I", g) + bytes(60)), spec, auto), g)
+        self.assertEqual(swap._actor_global(Rom(bytes(128)), spec, auto), 0)
+        self.assertEqual(swap._actor_global(Rom(struct.pack("<I", g)), wide_d.WideD(0, 0, wide_d.BW), auto),
+                         0)                                                     # ecart de Noire : autre adresse
+
     def test_a_handler_in_main_ram_is_found_too(self):
         header, arm9, ovs = synthetic_arm9(irq_in_itcm=False)
         self.assertEqual(swap.analyse(header, arm9, ovs).irq_addr, BASE + 0x200)
@@ -388,6 +425,30 @@ class FindAuto(unittest.TestCase):
         self.assertIsNone(swap.find_auto("CPUF", self.arm9(copies=2), BASE))   # ambigue
         self.assertIsNone(swap.find_auto("CPUF", self.arm9((TABLE, TABLE + 0x48, TABLE + 0x80)), BASE))
         self.assertIsNone(swap.find_auto("CPUF", self.arm9((0x01FF0000, 0x01FF0040, 0x01FF0080)), BASE))
+
+    def with_screen_helper(self, copies=1):
+        body = bytearray(self.arm9())
+        for k in range(copies):
+            body[0x200 + 0x40 * k:0x200 + 0x40 * k + len(swap._PT_SCREEN)] = swap._PT_SCREEN
+        return bytes(body)
+
+    def test_platinum_screen_helper_puts_engine_a_on_top(self):
+        """Clavier des noms et ecrans « moteur A en bas » : le saut vers la branche CLR devient un nop (PT-T8-4)."""
+        auto = swap.find_auto("CPUF", self.with_screen_helper(), BASE)
+        self.assertEqual(auto.a9_patches, ((0x208, bytes.fromhex("c046")),))
+        self.assertEqual(swap._PT_SCREEN[8:10], bytes.fromhex("04d1"))                 # bne vers CLR
+        header, arm9, ovs = synthetic_arm9()
+        header = bytearray(header); header[12:16] = b"CPUF"
+        arm9 = bytearray(arm9); arm9[0x300:0x340] = self.arm9()[0x100:0x140]
+        arm9[0x340:0x340 + len(swap._PT_SCREEN)] = swap._PT_SCREEN
+        lay = swap.analyse(bytes(header), bytes(arm9), ovs)
+        out = swap.patch_arm9(bytes(arm9), lay)
+        self.assertEqual(out[0x340:0x340 + 30], swap._PT_SCREEN[:8] + bytes.fromhex("c046") + swap._PT_SCREEN[10:])
+
+    def test_screen_helper_left_alone_when_absent_or_ambiguous(self):
+        self.assertEqual(swap.find_auto("CPUF", self.arm9(), BASE).a9_patches, ())
+        self.assertEqual(swap.find_auto("CPUF", self.with_screen_helper(copies=2), BASE).a9_patches, ())
+        self.assertEqual(swap.find_auto("IREF", self.with_screen_helper(), BASE), None)
 
     def test_analyse_and_patch_use_the_auto_stub_for_platinum(self):
         header, arm9, ovs = synthetic_arm9()
@@ -660,8 +721,26 @@ class GenericFeatures(unittest.TestCase):
 
     def test_auto_families_get_the_battle_line(self):
         from osc.app import romconvert_model as m
-        for code in ("CPUF", "CPUE", "IRBF", "IRAO", "IREF", "IRDJ"):
+        for code in ("CPUF", "CPUE"):
             self.assertIs(m.generic_features("lr-swap", code), m.FEATURES_LR_AUTO, code)
+        for code in ("IRBF", "IRAO", "IREF", "IRDJ", "IREO"):
+            self.assertIs(m.generic_features("lr-swap", code), m.FEATURES_GEN5, code)
+
+    def test_after_caption_follows_the_family(self):
+        from types import SimpleNamespace as N
+        from osc.app import romconvert_model as m
+        swap_choice = N(name="lr-swap")
+        self.assertEqual(m.after_caption(swap_choice, N(game_code="IREF")), m.AFTER_CAPTION_GEN5)
+        self.assertEqual(m.after_caption(swap_choice, N(game_code="CPUF")), m.AFTER_CAPTION_SWAP)
+        self.assertEqual(m.after_caption(N(name="crossover-x7"), N(game_code="IPKF")), m.AFTER_CAPTION)
+        self.assertEqual(m.after_caption(None, None), m.AFTER_CAPTION)
+
+    def test_gen5_points_say_what_is_not_tested(self):
+        from osc.app import romconvert_model as m
+        text = " ".join(t for _, t in m.FEATURES_GEN5)
+        self.assertIn("Triple and rotation battles not tested", text)
+        self.assertTrue(all(len(t) <= 60 for _, t in m.FEATURES_GEN5))          # tient dans la carte « Support »
+        self.assertNotIn("all battles", text.lower())
 
     def test_other_games_keep_plain_lr(self):
         from osc.app import romconvert_model as m
