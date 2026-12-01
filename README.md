@@ -6,8 +6,8 @@ Black 2, their romhacks, and any other DS game.
 1Screen Convert takes **your own** DS dump and writes a **new** `.nds` file. Your original file is never modified.
 It comes as a desktop app (Windows and macOS) and a command-line tool (the engine's Python package is `osc`).
 
-> **Status: public pre-release `2.1.0-rc.1`.** Played in emulators, not yet tested by many players. Keep a copy
-> of your saves.
+> **Status: pre-release candidate `2.1.0-rc.2`** (local, not published yet). Played in emulators, not yet tested by
+> many players. Keep a copy of your saves. What is checked, game by game: [COMPATIBILITY.md](COMPATIBILITY.md).
 
 It builds on [1ScreenHGSS](#credits) by yabi4 (MIT), and adds verified profiles, a GBA-style menu layout, a 2×2
 battle menu, a generic route for any DS ROM, and a GUI.
@@ -20,7 +20,7 @@ Three levels, chosen automatically from the file you open:
 |---|---|---|---|
 | **1. Verified conversion** | HeartGold **French** (exact dump `ee540ea4…`); SoulSilver French (exact dump `bd224ab1…`, experimental) | Everything on the top screen, GBA-style X menu, 2×2 battle menu with a cursor, underlined Yes/No. Output checked byte for byte against a known result | HeartGold FR: partially supported (played on melonDS 1.1 and DeSmuME 0.9.13) |
 | **2. One-screen conversion (`1screenhgss-generic`)** | Any **HeartGold / SoulSilver** in any language (US, EU, JP…), and **romhacks built on them** that keep the original menu and battle code | The 1ScreenHGSS transformation: menus, battles and prompts on the top screen, L+R swaps | Experimental: works on the dumps we have; other languages and hacks need your reports |
-| **3. L+R screen swap (`lr-swap`)** | **Any DS game** built with Nintendo's SDK: Platinum, Diamond/Pearl, Black, White, Black 2, White 2, their romhacks, and non-Pokémon games | Press **L+R** together to show the other screen on top, press again to come back. **Platinum, Black/White, Black 2/White 2**: in battle, the command, move, bag and party screens come to the top **by themselves** (L+R still swaps); in Black/White and Black 2/White 2, the bag and party lists are on top outside battle too. Other games are otherwise unchanged | Experimental: checked in melonDS on French Platinum, Black and Black 2 (first battles, bag, party, summary); White and White 2 share the code but were not tried |
+| **3. L+R screen swap (`lr-swap`)** | **Any DS game** built with Nintendo's SDK: Platinum, Diamond/Pearl, Black, White, Black 2, White 2, their romhacks, and non-Pokémon games | Press **L+R** together to show the other screen on top, press again to come back. **Platinum**: in battle, the command, move, bag and party screens come to the top by themselves; name keyboards on top. **Black/White, Black 2/White 2**: battles stay on the top screen with a redrawn command menu and a move bar over the scene (type colours, hold **Y** for move details), single and double battles; bag, party, X menu and save screen come to the top by themselves. L+R still swaps. Other games are otherwise unchanged | Experimental: checked in melonDS on French Platinum, Black and Black 2, and Blaze Black 2 Redux (start only); White and White 2 share the code but were not tried; triple and rotation battles not tested |
 
 Levels 2 and 3 have no reference result for your exact file. Instead, the engine converts it twice and checks
 both results are identical, then re-reads the output (header, game code, layer really present). DSi-enhanced
@@ -32,7 +32,14 @@ shown on top; during attack animations and messages, the battle scene comes back
 Outside battle, Platinum already shows its party, summary and bag on the top screen. Black/White and Black 2/White 2
 put their bag and party lists on the bottom screen: like 1ScreenHGSS, the converter rewrites, inside those two code
 modules, the instruction that picks the bottom screen, so the game shows them on top itself (the summary pages are
-already on top). Their X menu stays on the bottom screen: press L+R.
+already on top). Their X menu and save screen are drawn on the bottom screen: while they are open (the field is
+loaded without the C-Gear), the bottom screen is shown on top.
+
+Black/White and Black 2/White 2 battles: the command menu is redrawn on the top screen over the scene, slightly
+transparent; the move page becomes a bar over the scene (names and PP copied from what the game draws, pills
+coloured by move type), and holding **Y** shows the move's details (power, accuracy, category, description) in the
+game's own font and language, read from your ROM when converting. Nothing from the game is shipped with this tool.
+In double battles, the bar follows the Pokémon that is choosing; the target page keeps the game's screen.
 
 What the verified HeartGold FR output (`crossover-x7`) changes:
 
@@ -86,9 +93,11 @@ paths) to `reports\`. An existing file is never overwritten.
 
 - Level 3 (`lr-swap`) does not redraw anything: outside the battle auto-swap above, when a game needs the bottom
   screen (menus, touch controls), press L+R. Touch-only screens still need a touch screen.
-- Auto-swap: checked on the first battles (and, for Black / Black 2, the bag, party and summary) of French
-  Platinum, Black and Black 2 only; long play, double battles, other languages and romhacks not tested. If a game
-  is not recognised, you simply get plain L+R. The Black / Black 2 X menu stays on the bottom screen (L+R).
+- Auto-swap and Gen 5 battle screens: checked on French Platinum, Black and Black 2 (single and double battles,
+  bag, party, X menu, save screen). Not tested: triple and rotation battles, your Pokémon fainting in a double
+  battle, losing, long play. Other languages and romhacks: the move details and type colours turn on only when the
+  game's battle data is found; otherwise the move bar keeps the game's badge colours. If a game is not recognised
+  at all, you simply get plain L+R. The C-Gear stays on the bottom screen (L+R).
 - Level 2 may fail on romhacks that rewrote the menu or battle code; the app then offers level 3.
 - Tested on melonDS 1.1 (and DeSmuME 0.9.13 for HeartGold FR) under Windows. Not tested on real hardware or
   flashcarts.

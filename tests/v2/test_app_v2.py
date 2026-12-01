@@ -139,7 +139,7 @@ class Headless(AppCase):
         out = io.StringIO()
         with mock.patch("sys.stdout", out):
             self.assertEqual(app_main.main(["--version"]), 0)
-        self.assertIn("2.1.0-rc.1", out.getvalue())
+        self.assertIn("2.1.0-rc.2", out.getvalue())
 
     def test_without_tkinter_the_window_is_not_opened_and_the_code_is_9(self):
         real_import = builtins.__import__
