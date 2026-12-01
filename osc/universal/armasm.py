@@ -12,8 +12,31 @@ litteraux en fin de programme ou a `.pool`), `.word`, `.align`, etiquettes `nom:
 """
 from __future__ import annotations
 
+import ast
+import operator
 import re
 import struct
+
+_BINOPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
+           ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod, ast.LShift: operator.lshift,
+           ast.RShift: operator.rshift, ast.BitOr: operator.or_, ast.BitAnd: operator.and_,
+           ast.BitXor: operator.xor}
+_UNOPS = {ast.USub: operator.neg, ast.UAdd: operator.pos, ast.Invert: operator.invert}
+
+
+def _eval_expr(node, symbols):
+    """Evalue une expression d'operande : entiers, symboles, + - * / // % << >> | & ^ ~ et parentheses (pas d'eval)."""
+    if isinstance(node, ast.Expression):
+        return _eval_expr(node.body, symbols)
+    if isinstance(node, ast.Constant) and type(node.value) is int:
+        return node.value
+    if isinstance(node, ast.Name):
+        return symbols[node.id]                     # KeyError si inconnu (ou __missing__ en passe 1)
+    if isinstance(node, ast.BinOp) and type(node.op) in _BINOPS:
+        return _BINOPS[type(node.op)](_eval_expr(node.left, symbols), _eval_expr(node.right, symbols))
+    if isinstance(node, ast.UnaryOp) and type(node.op) in _UNOPS:
+        return _UNOPS[type(node.op)](_eval_expr(node.operand, symbols))
+    raise AsmError(f"expression non prise en charge : {ast.dump(node)[:60]}")
 
 CONDS = {"eq": 0, "ne": 1, "cs": 2, "hs": 2, "cc": 3, "lo": 3, "mi": 4, "pl": 5, "vs": 6, "vc": 7, "hi": 8, "ls": 9,
          "ge": 10, "lt": 11, "gt": 12, "le": 13, "al": 14}
@@ -69,9 +92,11 @@ class Assembler:
     def value(self, expr: str) -> int:
         expr = expr.strip().lstrip("#")
         try:
-            return int(eval(expr, {"__builtins__": {}}, self.symbols)) & 0xFFFFFFFF
-        except NameError as exc:
+            return int(_eval_expr(ast.parse(expr, mode="eval"), self.symbols)) & 0xFFFFFFFF
+        except KeyError as exc:
             raise AsmError(f"symbole inconnu dans {expr!r}") from exc
+        except SyntaxError as exc:
+            raise AsmError(f"expression invalide : {expr!r}") from exc
 
     def _shift(self, toks: list) -> int:
         """Operande 2 registre : rm[, lsl #n | lsl rs]."""

@@ -75,6 +75,16 @@ class KnownWords(unittest.TestCase):
         with self.assertRaises(armasm.AsmError):
             one("frob r0")
 
+    def test_operand_expressions_are_arithmetic_only(self):
+        """Pas d'eval : symboles, entiers et operateurs arithmetiques seulement ; tout le reste est refuse."""
+        asm = armasm.Assembler(0x01FFF000, {"BASE": 0x100})
+        self.assertEqual(asm.value("#(BASE + 4) << 2 | 1"), 0x411)
+        self.assertEqual(asm.value("-4"), 0xFFFFFFFC)
+        self.assertEqual(asm.value("~0 & 0xFF"), 0xFF)
+        for bad in ("__import__('os')", "BASE.__class__", "[1][0]", "'a'", "1 if 1 else 2", "1.5", "MISSING", "1 +"):
+            with self.assertRaises(armasm.AsmError, msg=bad):
+                asm.value(bad)
+
 
 
 class Simulated(unittest.TestCase):
