@@ -2,6 +2,10 @@
 
 ## 2.1.0-rc.4 (candidate, not published)
 
+- HeartGold FR / SoulSilver FR (experimental, opt-in): move bar on the top screen, as on Platinum (names redrawn,
+  type colours, PP, hold **Y** for details, L+R shows the game's page). Outputs `crossover-x9` (HeartGold) and
+  `barre-attaques` (SoulSilver); checked in wild battles. Default outputs unchanged (x7 `a558ec7e`, SoulSilver
+  `13faa035`).
 - App on small screens: the interface scale fits the screen (1366 × 768 at 125 / 150 % now usable), the card zone
   scrolls when a card does not fit, nothing is dropped in compact mode, the experimental confirmation box scales
   with the interface (whole label clickable), long file names are shortened in the middle (full name in a tooltip).

@@ -13,7 +13,7 @@ It comes as a desktop app (Windows and macOS) and a command-line tool (the engin
 
 | | Status in 2.1.0-rc.4 |
 |---|---|
-| HeartGold FR, SoulSilver FR | One screen; played in melonDS (SoulSilver experimental) |
+| HeartGold FR, SoulSilver FR | One screen; played in melonDS (SoulSilver experimental). New, experimental and opt-in: a **move bar** on the top screen (HeartGold output `crossover-x9`, SoulSilver output `barre-attaques`), checked in wild battles only |
 | Platinum FR | Battle bar on top: **wild battles checked**; trainer, double battles, switching, fainting **not tested** |
 | Black FR, Black 2 FR | Battle menu, move bar, details: single battles checked (doubles checked on Black 2); **triple and rotation battles not validated** (code-tested only) |
 | Romhacks | Converted; **only checked to start** (title, intro or first screen); battles not played |
@@ -111,7 +111,9 @@ paths) to `reports\`. An existing file is never overwritten.
 - Platinum battle bar (experimental): checked on French Platinum in wild battles only. Trainer battles, double
   battles, switching Pokémon, fainting and losing were not reached. Bag, party and target pages use the full-screen
   swap. A move name the bar does not recognise keeps the game's own pixels. `OSC_GEN4_BAR=0` turns the bar off.
-- HeartGold / SoulSilver have no move bar: their one-screen code already fills the fast memory it would need.
+- HeartGold / SoulSilver move bar (experimental outputs `crossover-x9` and `barre-attaques`, French dumps only): checked
+  in wild battles in melonDS; trainer and double battles, fainting and capture with the bar not tested; not tried on
+  DeSmuME. Its code lives at the top of the game's main memory arena (the default x7 output is unchanged).
 - Romhacks (Renegade Platinum, Platinum Redux, Blaze Black 2 Redux, Sacred Gold, Storm Silver…): converted and
   checked to start only; no battle was played. Moon Black 2 is refused.
 - Level 2 may fail on romhacks that rewrote the menu or battle code; the app then offers level 3.

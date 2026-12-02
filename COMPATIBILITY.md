@@ -41,7 +41,10 @@ The same results are kept in machine-readable form in `compat/compatibility-data
 Platinum battle bar: the bottom screen draws move names as sprites; the bar recognises each name from its pixels
 (with your ROM's own font and texts, read when converting) and redraws it in the same lettering as ATTAQUE / FUITE.
 An unrecognised name keeps the game's own pixels. Set `OSC_GEN4_BAR=0` before converting to keep the plain screen
-swap. HeartGold / SoulSilver do not get this bar: their single-screen code already fills the free fast memory (ITCM).
+swap. HeartGold FR / SoulSilver FR get the same kind of move bar as **separate experimental outputs** (`crossover-x9`,
+`barre-attaques`): checked in melonDS in wild battles (moves, type colours, PP, Y details, cancel, a used move,
+L+R to the game's own page, flee); trainer and double battles not tested. The default outputs (x7, SoulSilver)
+are unchanged byte for byte.
 
 White and White 2 share the code of Black and Black 2 (same signatures) but were never run. Other languages: the
 engine finds its places by code signatures; extras turn on only when the game's data is confirmed, otherwise the
