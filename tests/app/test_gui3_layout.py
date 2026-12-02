@@ -85,5 +85,74 @@ class FitTextTest(unittest.TestCase):
         self.assertIsNone(lab._full)
 
 
+class NoCardClippedTest(unittest.TestCase):
+    """Vraie fenetre (invisible) : pour 6 ecrans simules et un contenu long (3 lignes ROM, 3 reperes de support,
+    confirmation, message, note), aucune carte n'est rognee : elle a sa hauteur demandee et tient dans la vue, ou la
+    zone defile avec sa barre."""
+
+    CONFIGS = ((1366, 768, 1.0), (1366, 768, 1.25), (1366, 768, 1.5),
+               (1920, 1080, 1.0), (1920, 1080, 1.25), (1920, 1080, 1.5))
+
+    def _model(self):
+        import dataclasses
+        from osc.app import romconvert_model
+        from osc.app.controller import Controller
+        base = romconvert_model.build(Controller())
+        long_feat = (("ok", "Battles on top, moves redrawn, Y for details"),
+                     ("ok", "Bag and party on top in battle; L+R elsewhere"),
+                     ("warn", "Trainer and double battles untested"))
+        return base, dataclasses.replace(
+            base, screen="ready", rom_rows=(("Fingerprint", "No exact profile"), ("Size", "128 MiB"),
+                                            ("Original", "Read only, never modified")),
+            support=("warn", "Experimental"), features=long_feat, notes_available=True,
+            folder="D:/some/rather/long/folder/name/for/the/output", filename="Pokemon---Version-Or-HeartGold.nds",
+            output_editable=True, needs_confirm=True, problem="Experimental output: tick the confirmation.")
+
+    def test_every_card_shows_its_whole_content_or_the_zone_scrolls(self):
+        try:
+            import tkinter
+            from tkinter import filedialog
+            probe = tkinter.Tk()
+            probe.destroy()
+        except Exception as exc:                        # pas d'affichage : rien a mesurer
+            self.skipTest(f"no display: {exc}")
+        home, ready = self._model()
+        current = [home]
+        orig_build, orig_area = gui3.build, gui3._work_area
+        self.addCleanup(setattr, gui3, "build", orig_build)
+        self.addCleanup(setattr, gui3, "_work_area", orig_area)
+        gui3.build = lambda _c: current[0]
+        for w, h, s in self.CONFIGS:
+            with self.subTest(screen=f"{w}x{h}@{int(s * 100)}"):
+                gui3._work_area = lambda _r, w=w, h=h: (w, h - 40)
+                root = tkinter.Tk()
+                try:
+                    root.attributes("-alpha", 0.0)
+                    root.tk.call("tk", "scaling", s * 96 / 72)
+                    from osc.app.controller import Controller
+                    current[0] = home                        # accueil d'abord, puis une ROM choisie : le
+                    view = gui3.RomConvertView(root, tkinter, filedialog, Controller())   # contenu grandit apres
+                    for _ in range(5):                       # la premiere mise en page (cas reel de la v2)
+                        root.update()
+                        view.refresh()
+                    current[0] = ready
+                    for _ in range(10):
+                        root.update()
+                        view.refresh()
+                    root.update()
+                    grid = view.verdict.master.master.master
+                    vh = view.cards_view.winfo_height()
+                    cards = [c for c in grid.winfo_children() if c.winfo_class() == "Canvas" and c is not view.stage]
+                    self.assertEqual(len(cards), 2)
+                    for card in cards:
+                        need = view.card_need(card)
+                        self.assertGreaterEqual(card.winfo_height(), need - 1, "card clipped inside the zone")
+                        if need > vh + 1:
+                            self.assertTrue(view.cards_overflow and view.cards_bar.winfo_ismapped(),
+                                            f"card needs {need} px, view shows {vh} px, no scrollbar")
+                finally:
+                    root.destroy()
+
+
 if __name__ == "__main__":
     unittest.main()
