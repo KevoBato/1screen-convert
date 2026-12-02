@@ -147,7 +147,7 @@
   {
    "id": "rh-renegade-platinum",
    "source": "internal",
-   "status": "BOOTS",
+   "status": "MENUS_PASS",
    "evidence": "emulator_session",
    "family": "Platinum",
    "title_id": "CPUE",
@@ -157,8 +157,8 @@
    "emulator": "melonDS 1.1",
    "converts": "pass",
    "boots": "pass",
-   "exploration": "untested",
-   "menus": "untested",
+   "exploration": "pass",
+   "menus": "pass",
    "battles": {
     "single": "untested",
     "double": "untested",
@@ -168,7 +168,7 @@
    "save": "untested",
    "bugs": [],
    "date": "2026-12-02",
-   "notes": "Gen 4 bar attached (English names, D-pad, Y); no save, battle not reached",
+   "notes": "new game played in melonDS up to Twinleaf Town: intro, name keyboard and X menu on the top screen, exploration; first battle not reached, so the Gen 4 bar is not checked in game",
    "romhack": "Renegade Platinum",
    "romhack_version": ""
   },
