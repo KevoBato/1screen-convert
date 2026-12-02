@@ -113,7 +113,8 @@ paths) to `reports\`. An existing file is never overwritten.
   swap. A move name the bar does not recognise keeps the game's own pixels. `OSC_GEN4_BAR=0` turns the bar off.
 - HeartGold / SoulSilver move bar (experimental outputs `crossover-x9` and `barre-attaques`, French dumps only): checked
   in wild battles in melonDS; trainer and double battles, fainting and capture with the bar not tested; not tried on
-  DeSmuME. Its code lives at the top of the game's main memory arena (the default x7 output is unchanged).
+  DeSmuME. Its code lives at the top of the game's main memory arena (the default x7 output is unchanged); wireless
+  play, the Pokéwalker and trades were not tested with it, so use the default output for those.
 - Romhacks (Renegade Platinum, Platinum Redux, Blaze Black 2 Redux, Sacred Gold, Storm Silver…): converted and
   checked to start only; no battle was played. Moon Black 2 is refused.
 - Level 2 may fail on romhacks that rewrote the menu or battle code; the app then offers level 3.
