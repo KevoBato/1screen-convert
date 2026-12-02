@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Thanks for testing! Please **do not attach or link a ROM, a save file, or any file path**.
-        Your report stays **UNVERIFIED** until a maintainer reproduces it.
+        Your report stays **UNVERIFIED** until a maintainer reproduces it (rules: `compat/CONTRIBUTING.md`).
         Tip: in the app, **Report compatibility** (left menu) prepares this text for you; the app sends nothing itself.
   - type: input
     id: family
@@ -53,6 +53,11 @@ body:
       label: Does the converted game boot?
       options: ["untested", "pass", "fail", "partial"]
   - type: dropdown
+    id: exploration
+    attributes:
+      label: Exploration (walking around, doors, cutscenes)
+      options: ["untested", "pass", "fail", "partial"]
+  - type: dropdown
     id: menus
     attributes:
       label: Menus (start menu, bag, party)
@@ -66,6 +71,11 @@ body:
         - label: Double battles
         - label: Triple battles
         - label: Rotation battles
+  - type: dropdown
+    id: save
+    attributes:
+      label: Saving in game and loading the save again
+      options: ["untested", "pass", "fail", "partial"]
   - type: textarea
     id: bugs
     attributes:

@@ -34,8 +34,13 @@ class Database(unittest.TestCase):
         self.assertEqual([e["id"] for e in c.lookup(d, "CPUE", "Platinum Redux")], ["rh-platinum-redux"])
 
     def test_schema_file_matches_module(self):
-        s = json.loads((ROOT / "compat" / "compatibility-db.schema.json").read_text(encoding="utf-8"))
+        s = json.loads((ROOT / "compat" / "compatibility-schema.json").read_text(encoding="utf-8"))
+        self.assertEqual(s["properties"]["schema_version"]["const"], c.SCHEMA_VERSION)
         self.assertEqual(s["$defs"]["status"]["enum"], list(c.STATUSES))
+        self.assertEqual(s["$defs"]["check"]["enum"], list(c.CHECK_VALUES))
+        self.assertEqual(set(s["$defs"]["entry"]["properties"]["battles"]["properties"]), set(c.BATTLE_KINDS))
+        for key in c.CHECKS:
+            self.assertEqual(s["$defs"]["entry"]["properties"][key]["$ref"], "#/$defs/check", key)
         self.assertEqual(set(s["$defs"]["entry"]["properties"]), set(c.ENTRY_FIELDS))
         self.assertEqual(s["$defs"]["entry"]["required"], list(c.REQUIRED))
 
@@ -56,6 +61,54 @@ class Database(unittest.TestCase):
                 c.load_db(p)
         finally:
             p.unlink(missing_ok=True)
+
+
+class Workflow(unittest.TestCase):
+    """Mission FINAL-PRODUCT-CLOSURE : chaque signalement distingue conversion, demarrage, exploration, menus,
+    combats simple / double / triple / rotatif, sauvegarde, bugs, version du romhack et du convertisseur."""
+
+    def test_every_dimension_is_in_entry_form_and_text(self):
+        form = (ROOT / ".github" / "ISSUE_TEMPLATE" / "compatibility.yml").read_text(encoding="utf-8")
+        for key in c.CHECKS + ("battles", "bugs", "romhack", "converter"):
+            self.assertIn(f"id: {key}", form, key)
+        for kind in c.BATTLE_KINDS:
+            self.assertIn(f"- label: {kind.capitalize()} battles", form, kind)
+        e = c.draft_report(None, None, "2.1.0-rc.4", romhack="Some Hack", romhack_version="1.2")
+        self.assertEqual(set(c.CHECKS) - set(e), set())
+        text = c.issue_text(e)
+        for label in ("Conversion", "Boots", "Exploration", "Menus", "Battles", "Save and reload", "Bugs seen",
+                      "Romhack: Some Hack 1.2", "Converter version: 2.1.0-rc.4"):
+            self.assertIn(label, text)
+
+    def test_internal_and_community_are_kept_apart(self):
+        d = c.load_db()
+        self.assertTrue(all(e["source"] == "internal" for e in d["internal"]))
+        self.assertTrue(all(e["status"] != "VERIFIED" for e in d["community"]))
+        verified = [e for e in d["internal"] if e["status"] == "VERIFIED"]
+        self.assertTrue(all(e["evidence"] in ("maintainer_reproduced", "emulator_session") for e in verified))
+
+    def test_bad_check_values_refused(self):
+        for key in c.CHECKS:
+            with self.assertRaises(c.ReportError, msg=key):
+                c.validate_entry(entry(**{key: "works"}))
+            c.validate_entry(entry(**{key: "partial"}))
+
+    def test_public_table(self):
+        d = c.load_db()
+        table = c.table_markdown(d)
+        lines = table.strip().splitlines()
+        self.assertEqual(len(lines), 2 + len(d["internal"]) + len(d["community"]))
+        self.assertTrue(all(line.count("|") == 15 for line in lines))
+        self.assertIn("| internal | Platinum (CPUF) |", table)
+        self.assertIsNone(c.find_private(table))
+
+    def test_contribution_guide_and_moderation_rules_exist(self):
+        guide = (ROOT / "compat" / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        rules = (ROOT / "compat" / "MODERATION.md").read_text(encoding="utf-8")
+        for s in c.STATUSES:
+            self.assertIn(f"`{s}`", guide)
+        self.assertIn("never `VERIFIED`", guide)
+        self.assertIn("Never ask a reporter for their ROM or save", rules)
 
 
 class Rules(unittest.TestCase):

@@ -7,7 +7,7 @@ public title id, region, converter version, operating system name) plus what the
 a ROM, a save, a file path, a machine identifier, a user name or a log. Nothing is sent: the application shows
 the text, the user may copy it and open the public issue form themselves.
 
-Database (`compat/COMPATIBILITY-DB.json`, schema version 1) keeps INTERNAL results (tested by the project, may be
+Database (`compat/compatibility-database.json`, schema `compat/compatibility-schema.json`, version 2) keeps INTERNAL results (tested by the project, may be
 VERIFIED) apart from COMMUNITY reports (never VERIFIED automatically: a maintainer has to reproduce them).
 """
 from __future__ import annotations
@@ -17,19 +17,21 @@ import pathlib
 import platform
 import re
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 STATUSES = ("UNTESTED", "CONVERTS", "BOOTS", "MENUS_PASS", "BATTLE_PASS", "GAMEPLAY_LIMITED", "VERIFIED", "BROKEN")
 SOURCES = ("internal", "community")
 EVIDENCE = ("none", "user_report", "screenshot", "emulator_session", "maintainer_reproduced")
 BATTLE_KINDS = ("single", "double", "triple", "rotation")
+CHECKS = ("converts", "boots", "exploration", "menus", "save")     # one value of CHECK_VALUES each
 CHECK_VALUES = ("untested", "pass", "fail", "partial")
 ISSUE_FORM_URL = "https://github.com/rob-nrv/1screen-convert/issues/new?template=compatibility.yml"
-DB_PATH = pathlib.Path(__file__).resolve().parent.parent / "compat" / "COMPATIBILITY-DB.json"
+DB_PATH = pathlib.Path(__file__).resolve().parent.parent / "compat" / "compatibility-database.json"
 
 ENTRY_FIELDS = {
     "id": str, "source": str, "status": str, "evidence": str, "family": str, "title_id": str, "region": str,
     "romhack": str, "romhack_version": str, "converter_version": str, "os": str, "emulator": str,
-    "converts": str, "boots": str, "menus": str, "battles": dict, "bugs": list, "date": str, "notes": str,
+    "converts": str, "boots": str, "exploration": str, "menus": str, "battles": dict, "save": str, "bugs": list,
+    "date": str, "notes": str,
 }
 REQUIRED = ("id", "source", "status", "family", "title_id", "converter_version", "date")
 
@@ -82,7 +84,7 @@ def validate_entry(entry: dict) -> dict:
         raise ReportError("unknown evidence level")
     if entry["source"] == "community" and entry["status"] == "VERIFIED":
         raise ReportError("a community report is never VERIFIED automatically (a maintainer must reproduce it)")
-    for key in ("converts", "boots", "menus"):
+    for key in CHECKS:
         if key in entry and entry[key] not in CHECK_VALUES:
             raise ReportError(f"{key} must be one of {CHECK_VALUES}")
     for kind, value in entry.get("battles", {}).items():
@@ -149,8 +151,10 @@ def draft_report(inspection=None, result=None, converter_version: str = "", fami
         "emulator": "",
         "converts": "pass" if ok else ("fail" if result is not None else "untested"),
         "boots": "untested",
+        "exploration": "untested",
         "menus": "untested",
         "battles": {k: "untested" for k in BATTLE_KINDS},
+        "save": "untested",
         "bugs": [],
     }
     for key, value in list(entry.items()):
@@ -172,8 +176,10 @@ def issue_text(entry: dict) -> str:
         f"- Emulator / console: {entry.get('emulator') or '(fill in)'}",
         f"- Conversion: {entry.get('converts', 'untested')}",
         f"- Boots: {entry.get('boots', 'untested')}",
+        f"- Exploration: {entry.get('exploration', 'untested')}",
         f"- Menus: {entry.get('menus', 'untested')}",
         f"- Battles: {battles}",
+        f"- Save and reload: {entry.get('save', 'untested')}",
         "- Bugs seen: (describe, no file paths, no save files, no ROM)",
         "",
         "Status suggested by the reporter: " + entry.get("status", "UNTESTED"),
@@ -184,3 +190,23 @@ def issue_text(entry: dict) -> str:
     if leak:
         raise ReportError(f"report contains private data: {leak!r}")
     return text
+
+
+def table_markdown(data: dict) -> str:
+    """Public, read-only view of the database as a Markdown table (internal results first, then community reports)."""
+    head = ["| Source | Game | Romhack | Status | Converts | Boots | Exploration | Menus | Single | Double | Triple "
+            "| Rotation | Save | Version |", "|" + "---|" * 14]
+    rows = []
+    for part in SOURCES:
+        for e in data.get(part, []):
+            b = e.get("battles", {})
+            hack = (e.get("romhack", "") + " " + e.get("romhack_version", "")).strip() or "-"
+            rows.append(f"| {part} | {e['family']} ({e['title_id']}) | {hack} | {e['status']} | "
+                        + " | ".join(e.get(k, "untested") for k in ("converts", "boots", "exploration", "menus"))
+                        + " | " + " | ".join(b.get(k, "untested") for k in BATTLE_KINDS)
+                        + f" | {e.get('save', 'untested')} | {e['converter_version']} |")
+    return "\n".join(head + rows) + "\n"
+
+
+if __name__ == "__main__":                                                # python -B -m osc.community
+    print(table_markdown(load_db()), end="")

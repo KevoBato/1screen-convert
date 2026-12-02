@@ -19,8 +19,9 @@ Legend: **Checked** = played in melonDS · **Converts / starts** = converted and
 only · **earlier versions** = checked before this candidate, outputs unchanged byte for byte · **Not tested** = no save
 or no file to test with · **—** = not applicable.
 
-The same results are kept in machine-readable form in `compat/COMPATIBILITY-DB.json` (schema
-`compat/compatibility-db.schema.json`).
+The same results are kept in machine-readable form in `compat/compatibility-database.json` (schema
+`compat/compatibility-schema.json`); print them as a table with `python -B -m osc.community`. Internal results
+(tested by the project) are kept apart from community reports, which are never marked `VERIFIED` automatically.
 
 ## Official games
 

@@ -1,5 +1,5 @@
 {
- "schema_version": 1,
+ "schema_version": 2,
  "generated_by": "1Screen Convert maintainers",
  "converter_version": "2.1.0-rc.3",
  "statuses": [
@@ -27,6 +27,7 @@
    "emulator": "melonDS 1.1",
    "converts": "pass",
    "boots": "pass",
+   "exploration": "pass",
    "menus": "pass",
    "battles": {
     "single": "pass",
@@ -34,6 +35,7 @@
     "triple": "untested",
     "rotation": "untested"
    },
+   "save": "pass",
    "bugs": [],
    "date": "2026-12-02",
    "notes": "x7 default (2x2 battle menu, Start menu GBA, DS bag/party/Pokedex kept); validated by the user"
@@ -51,6 +53,7 @@
    "emulator": "melonDS 1.1",
    "converts": "pass",
    "boots": "pass",
+   "exploration": "pass",
    "menus": "pass",
    "battles": {
     "single": "pass",
@@ -58,6 +61,7 @@
     "triple": "untested",
     "rotation": "untested"
    },
+   "save": "pass",
    "bugs": [],
    "date": "2026-12-02",
    "notes": "experimental profile; navigation, captures, saves and reloads checked, not a full playthrough"
@@ -75,6 +79,7 @@
    "emulator": "melonDS 1.1",
    "converts": "pass",
    "boots": "pass",
+   "exploration": "pass",
    "menus": "pass",
    "battles": {
     "single": "pass",
@@ -82,6 +87,7 @@
     "triple": "untested",
     "rotation": "untested"
    },
+   "save": "untested",
    "bugs": [],
    "date": "2026-12-02",
    "notes": "automatic screen swap; experimental Gen 4 battle bar (commands, moves in OSC font, Y details, 2x2 D-pad) checked in wild battles up to victory; trainer and double battles not reached"
@@ -99,6 +105,7 @@
    "emulator": "melonDS 1.1",
    "converts": "pass",
    "boots": "pass",
+   "exploration": "pass",
    "menus": "pass",
    "battles": {
     "single": "pass",
@@ -106,6 +113,7 @@
     "triple": "untested",
     "rotation": "untested"
    },
+   "save": "untested",
    "bugs": [],
    "date": "2026-12-02",
    "notes": "menu D with light transparency, move bar and Y details checked in a trainer battle"
@@ -123,6 +131,7 @@
    "emulator": "melonDS 1.1",
    "converts": "pass",
    "boots": "pass",
+   "exploration": "pass",
    "menus": "pass",
    "battles": {
     "single": "pass",
@@ -130,6 +139,7 @@
     "triple": "untested",
     "rotation": "untested"
    },
+   "save": "untested",
    "bugs": [],
    "date": "2026-12-02",
    "notes": "single battle complete; double battle checked in part (cancel, target page, faint of foes, victory); triples and rotations code-tested only"
@@ -147,6 +157,7 @@
    "emulator": "melonDS 1.1",
    "converts": "pass",
    "boots": "pass",
+   "exploration": "untested",
    "menus": "untested",
    "battles": {
     "single": "untested",
@@ -154,6 +165,7 @@
     "triple": "untested",
     "rotation": "untested"
    },
+   "save": "untested",
    "bugs": [],
    "date": "2026-12-02",
    "notes": "Gen 4 bar attached (English names, D-pad, Y); no save, battle not reached",
@@ -173,6 +185,7 @@
    "emulator": "melonDS 1.1",
    "converts": "pass",
    "boots": "pass",
+   "exploration": "untested",
    "menus": "untested",
    "battles": {
     "single": "untested",
@@ -180,6 +193,7 @@
     "triple": "untested",
     "rotation": "untested"
    },
+   "save": "untested",
    "bugs": [],
    "date": "2026-12-02",
    "notes": "Gen 4 bar attached (its renamed moves included); no save, battle not reached",
@@ -199,6 +213,7 @@
    "emulator": "melonDS 1.1",
    "converts": "pass",
    "boots": "pass",
+   "exploration": "untested",
    "menus": "untested",
    "battles": {
     "single": "untested",
@@ -206,6 +221,7 @@
     "triple": "untested",
     "rotation": "untested"
    },
+   "save": "untested",
    "bugs": [],
    "date": "2026-12-01",
    "notes": "boots; gameplay not tested (no save)",
@@ -225,6 +241,7 @@
    "emulator": "melonDS 1.1",
    "converts": "pass",
    "boots": "pass",
+   "exploration": "untested",
    "menus": "untested",
    "battles": {
     "single": "untested",
@@ -232,6 +249,7 @@
     "triple": "untested",
     "rotation": "untested"
    },
+   "save": "untested",
    "bugs": [],
    "date": "2026-12-01",
    "notes": "boots with the generic HGSS route; gameplay not tested",
@@ -251,6 +269,7 @@
    "emulator": "melonDS 1.1",
    "converts": "pass",
    "boots": "pass",
+   "exploration": "untested",
    "menus": "untested",
    "battles": {
     "single": "untested",
@@ -258,6 +277,7 @@
     "triple": "untested",
     "rotation": "untested"
    },
+   "save": "untested",
    "bugs": [],
    "date": "2026-12-01",
    "notes": "boots with the generic HGSS route; gameplay not tested",
@@ -277,6 +297,7 @@
    "emulator": "melonDS 1.1",
    "converts": "fail",
    "boots": "untested",
+   "exploration": "untested",
    "menus": "untested",
    "battles": {
     "single": "untested",
@@ -284,6 +305,7 @@
     "triple": "untested",
     "rotation": "untested"
    },
+   "save": "untested",
    "bugs": [],
    "date": "2026-12-02",
    "notes": "identified but refused safely (not supported); no output is produced",
@@ -303,6 +325,7 @@
    "emulator": "melonDS 1.1",
    "converts": "pass",
    "boots": "untested",
+   "exploration": "untested",
    "menus": "untested",
    "battles": {
     "single": "untested",
@@ -310,6 +333,7 @@
     "triple": "untested",
     "rotation": "untested"
    },
+   "save": "untested",
    "bugs": [],
    "date": "2026-12-02",
    "notes": "universal L+R swap only (no automatic swap for Diamond/Pearl yet)"

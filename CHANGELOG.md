@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (candidate 2.1.0-rc.4, not published)
+
+- Compatibility database v2: `compat/compatibility-database.json` and `compat/compatibility-schema.json`
+  (renamed), reports also record exploration and save / reload; contribution guide (`compat/CONTRIBUTING.md`),
+  moderation rules (`compat/MODERATION.md`), public table with `python -B -m osc.community`.
+
 ## 2.1.0-rc.3 (experimental pre-release)
 
 First published 2.1 build: it also contains the 2.1.0-rc.1 and 2.1.0-rc.2 changes below, which were never

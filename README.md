@@ -127,7 +127,8 @@ paths) to `reports\`. An existing file is never overwritten.
 
 In the app, **Report compatibility** (left menu) prepares a short text from public facts only (game family,
 4-character game id, converter version, operating system). Copy it into the *Compatibility report* issue form of
-this repository. The app sends nothing itself. Never attach a ROM, a save or a file path.
+this repository. The app sends nothing itself. Never attach a ROM, a save or a file path. How reports are handled:
+[compat/CONTRIBUTING.md](compat/CONTRIBUTING.md).
 
 ## Security
 
