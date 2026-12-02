@@ -1,6 +1,6 @@
 # Security
 
-## Audit before publication (2026-11-29, updated for 2.1.0-rc.1; candidate 2.1.0-rc.2 reviewed 2026-12-01; CLOSURE-02 candidate 2.1.0-rc.3 reviewed 2026-12-02)
+## Audit before publication (2026-11-29, updated for 2.1.0-rc.1; candidate 2.1.0-rc.2 reviewed 2026-12-01; CLOSURE-02 candidate 2.1.0-rc.3 reviewed and published 2026-12-02; candidate 2.1.0-rc.4 reviewed 2026-12-02)
 
 The whole repository was reviewed before this pre-release (`2.1.0-rc.1`): an automated scan for secrets, sensitive
 files and dangerous code patterns, then a manual review of every entry point. **Result: no vulnerability found,

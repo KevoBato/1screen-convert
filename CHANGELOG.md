@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased (candidate 2.1.0-rc.4, not published)
+## 2.1.0-rc.4 (candidate, not published)
 
+- App on small screens: the interface scale fits the screen (1366 × 768 at 125 / 150 % now usable), the card zone
+  scrolls when a card does not fit, nothing is dropped in compact mode, the experimental confirmation box scales
+  with the interface (whole label clickable), long file names are shortened in the middle (full name in a tooltip).
+- App texts for the L+R route now describe the Platinum battle bar and the Gen 5 X menu, and say which battle
+  kinds are untested.
+- Tests: Gen 5 triple and rotation battles (current actor, colours, details, pointer safety), code-tested only.
 - Compatibility database v2: `compat/compatibility-database.json` and `compat/compatibility-schema.json`
   (renamed), reports also record exploration and save / reload; contribution guide (`compat/CONTRIBUTING.md`),
   moderation rules (`compat/MODERATION.md`), public table with `python -B -m osc.community`.

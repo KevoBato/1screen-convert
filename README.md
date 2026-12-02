@@ -6,12 +6,12 @@ Black 2, their romhacks, and any other DS game.
 1Screen Convert takes **your own** DS dump and writes a **new** `.nds` file. Your original file is never modified.
 It comes as a desktop app (Windows and macOS) and a command-line tool (the engine's Python package is `osc`).
 
-> **Status: experimental pre-release `2.1.0-rc.3`.** Played in emulators, not yet tested by many players. Keep a
+> **Status: experimental pre-release `2.1.0-rc.4`.** Played in emulators, not yet tested by many players. Keep a
 > copy of your saves. What is checked, game by game: [COMPATIBILITY.md](COMPATIBILITY.md).
 
 **At a glance** (details and exact scope in [COMPATIBILITY.md](COMPATIBILITY.md)):
 
-| | Status in 2.1.0-rc.3 |
+| | Status in 2.1.0-rc.4 |
 |---|---|
 | HeartGold FR, SoulSilver FR | One screen; played in melonDS (SoulSilver experimental) |
 | Platinum FR | Battle bar on top: **wild battles checked**; trainer, double battles, switching, fainting **not tested** |
