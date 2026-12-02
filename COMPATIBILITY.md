@@ -1,4 +1,4 @@
-# Compatibility (candidate after 2.1.0-rc.2, local branch `integration/multigame-closure-02`)
+# Compatibility (candidate 2.1.0-rc.3, local branch `integration/multigame-closure-02`)
 
 What was actually **played and checked in an emulator** (melonDS 1.1, Windows), and what was not. "Converts" means
 the engine produced a file that passed its 16 checks; it does not mean the game was played.

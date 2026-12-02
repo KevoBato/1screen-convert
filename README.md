@@ -6,7 +6,7 @@ Black 2, their romhacks, and any other DS game.
 1Screen Convert takes **your own** DS dump and writes a **new** `.nds` file. Your original file is never modified.
 It comes as a desktop app (Windows and macOS) and a command-line tool (the engine's Python package is `osc`).
 
-> **Status: pre-release candidate `2.1.0-rc.2`** (local, not published yet). Played in emulators, not yet tested by
+> **Status: pre-release candidate `2.1.0-rc.3`** (local, not published yet). Played in emulators, not yet tested by
 > many players. Keep a copy of your saves. What is checked, game by game: [COMPATIBILITY.md](COMPATIBILITY.md).
 
 It builds on [1ScreenHGSS](#credits) by yabi4 (MIT), and adds verified profiles, a GBA-style menu layout, a 2×2

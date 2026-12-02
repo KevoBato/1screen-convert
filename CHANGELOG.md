@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (local candidate `integration/multigame-closure-02`, not published, version string unchanged)
+## 2.1.0-rc.3 (candidate, not published)
 
 - Platinum (experimental): battle bar on the top screen in the HGSS style, without transparency. Command menu with
   the game's own prompt and a 2×2 D-pad; move bar with the names redrawn in the ATTAQUE / FUITE lettering

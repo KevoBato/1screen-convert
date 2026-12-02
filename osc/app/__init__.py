@@ -6,14 +6,15 @@ Elle n'ajoute aucune regle de conversion : tout passe par `osc.service`, donc pa
 Prototype non valide par un essai humain ; l'ergonomie n'est pas declaree validee.
 
 UXUI-FINAL-REVIEW : 2.0.0-rc.2 ; MULTI-JEUX : 2.1.0-rc.1 (voie generique, couche universelle L+R) ; FINAL-01 : 2.1.0-rc.2
-(combats de 5e generation, barre des attaques, details, menu X).
+(combats de 5e generation, barre des attaques, details, menu X) ; CLOSURE-02 : 2.1.0-rc.3
+(barre de combat Platine, signalement de compatibilite).
 Identifiant EXPERIMENTAL de la candidate : il ne correspond a aucune etiquette (tag) Git ni a aucune version
 officielle. La version du moteur (`osc.__version__`) est inchangee : la fixer revient a l'integration.
 """
 
 APP_NAME = "1Screen Convert"
-APP_VERSION = "2.1.0-rc.2"
-CANDIDATE_ID = "OSC-V2-1-RC2"
+APP_VERSION = "2.1.0-rc.3"
+CANDIDATE_ID = "OSC-V2-1-RC3"
 
 
 def version_line() -> str:
