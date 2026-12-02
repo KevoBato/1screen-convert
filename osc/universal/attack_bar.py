@@ -327,20 +327,22 @@ def text_width(d, glyphs):
     return sum(d.glyph(g)[2] for g in glyphs)
 
 
-def render_details(blob, move, sel, badges, free, typ=None):
+def render_details(blob, move, sel, badges, free, typ=None, ink=None, accent_of=None):
     """Modele du panneau : bloc details, attaque `move`, badge de l'emplacement `sel` -> (tampon 352 tuiles,
-    couleurs des index 9-11 de la palette 11 : icone, icone sombre, contour / jauges = couleur du type)."""
+    couleurs des index 9-11 de la palette 11 : icone, icone sombre, contour / jauges = couleur du type).
+    `ink` = (texte, libelles, ombre), defaut (blanc, gris, sombre) ; `accent_of` : contour selon le type."""
     from . import details
     d = details.Blob(blob)
     uniq, slots, icons = panel_art()
     buf = bytearray(b"".join(uniq[e & 0xFFF] for e in slots))
+    text_ink, label_ink, shadow_ink = ink or (I_WHITE, I_LABEL, I_DARK)
 
     def writer(body):
         def put(x, y, v):
-            put_nib(buf, x, y - PANEL_Y, body if v == 1 else I_DARK)
+            put_nib(buf, x, y - PANEL_Y, body if v == 1 else shadow_ink)
         return put
 
-    white, grey = writer(I_WHITE), writer(I_LABEL)
+    white, grey = writer(text_ink), writer(label_ink)
     d.text(white, d.name(move), *P_NAME)
     cat, power, acc = d.info(move)
     for k, (lab, val, top) in enumerate(((d.off_lab1, power, 255), (d.off_lab2, acc, 100))):
@@ -364,7 +366,7 @@ def render_details(blob, move, sel, badges, free, typ=None):
         typ = DIM
         if chosen:
             typ = badge_colour([(x >> sh) & 15 for x in chosen[0] for sh in (0, 4)], chosen[1])[0]
-    return bytes(buf), {I_ICON: CATEGORY[cat][0], I_ICON_DK: CATEGORY[cat][1], I_ACCENT: accent(typ)}
+    return bytes(buf), {I_ICON: CATEGORY[cat][0], I_ICON_DK: CATEGORY[cat][1], I_ACCENT: (accent_of or accent)(typ)}
 
 
 # ------------------------------------------------------------------------------------------------ copies

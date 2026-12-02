@@ -106,6 +106,18 @@ class Simulated(unittest.TestCase):
         cpu.run(base, end)
         return cpu, ram
 
+    def test_blx_register_calls_and_returns(self):
+        cpu, _ = self.run_prog("""
+            mov r0, #1
+            ldr ip, =fn
+            blx ip
+            add r0, r0, #100
+            b end
+        fn: add r0, r0, #10
+            bx lr
+        """)
+        self.assertEqual(cpu.r[0], 111)
+
     def test_copy_loop_with_post_increment_and_flags(self):
         cpu, ram = self.run_prog("""
             ldr r0, =0x02000000

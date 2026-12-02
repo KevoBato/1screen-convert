@@ -112,8 +112,10 @@ class Cpu:
     def exec(self, op):
         pc = self.pc
         nxt = pc + 4
-        if op & 0x0FFFFFF0 == 0x012FFF10:                      # bx
+        if op & 0x0FFFFFD0 == 0x012FFF10:                      # bx / blx registre
             nxt = self.r[op & 0xF]
+            if op & 0x20:
+                self.r[14] = pc + 4
             if nxt & 1:
                 raise Fault("passage en Thumb non simule")
         elif op & 0x0E000000 == 0x0A000000:                    # b / bl

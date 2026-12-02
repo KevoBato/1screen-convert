@@ -264,8 +264,7 @@ def build_auto_stub(irq_addr: int, auto: Auto, base: int = STUB_ADDR) -> bytes:
     est suivi (toute valeur differente de la derniere que nous avons ecrite vient du jeu) et l'ecran affiche
     vaut toujours `bit du jeu XOR echange voulu`. Avec `auto.wide_d` : programme du menu D elargi (`wide_d.build`)."""
     if auto.wide_d:
-        from . import wide_d as wd
-        blob = wd.build(irq_addr, auto, auto.wide_d, base)[0]
+        blob = _wide_program(irq_addr, auto, base)
         if len(blob) > ITCM_END - base:
             raise AssertionError("programme trop long")
         return blob
@@ -362,11 +361,23 @@ def stub_base(layout_or_auto) -> int:
     if not auto:
         return STUB_ADDR
     if auto.wide_d:
-        from . import wide_d as wd
-        size = len(wd.build(0x01FF8000, auto, auto.wide_d, ITCM_START)[0])
+        size = len(_wide_program(0x01FF8000, auto, ITCM_START))
     else:
         size = len(build_auto_stub(0x01FF8000, auto, ITCM_END - STUB_MAX))
     return ITCM_END - max(STUB_SPACE, -(-size // 0x100) * 0x100)
+
+
+def is_gen4(spec) -> bool:
+    return getattr(spec, "kind", "") == "gen4"
+
+
+def _wide_program(irq_addr: int, auto, base: int) -> bytes:
+    """Programme d'interface : menu D (Gen 5, wide_d) ou barre Gen 4 (gen4_wide)."""
+    if is_gen4(auto.wide_d):
+        from . import gen4_wide
+        return gen4_wide.build(irq_addr, auto, auto.wide_d, base)[0]
+    from . import wide_d as wd
+    return wd.build(irq_addr, auto, auto.wide_d, base)[0]
 
 
 def stub_for(layout) -> bytes:
@@ -468,11 +479,16 @@ def patch_arm9(arm9: bytes, layout: Layout) -> bytes:
         a9[off:off + len(new)] = new
     stub = stub_for(layout)
     at = stub_base(layout)
-    if layout.auto and layout.auto.wide_d:                             # lecture des touches -> remappage de la croix
+    if layout.auto and layout.auto.wide_d and not is_gen4(layout.auto.wide_d):  # touches -> remappage de la croix
         from . import wide_d as wd
         hook = wd.build(layout.irq_addr, layout.auto, layout.auto.wide_d, at)[1]
         site = layout.auto.wide_d.key_site
         a9[site:site + 4] = wd.hook_word(layout.auto.wide_d, layout.base + site, hook)
+    if layout.auto and is_gen4(layout.auto.wide_d) and layout.auto.wide_d.key_site >= 0:   # croix 2 x 2 (Platine)
+        from . import gen4_wide
+        spec = layout.auto.wide_d
+        hook = gen4_wide.build(layout.irq_addr, layout.auto, spec, at)[1]["key_hook"]
+        a9[spec.key_site:spec.key_site + 4] = gen4_wide.hook_word(layout.base + spec.key_site, hook)
     struct.pack_into("<I", a9, layout.irq_offset, branch(layout.irq_addr, at))
     al, ale = struct.unpack_from("<2I", a9, layout.modparams)
     insert_at = al - layout.base
@@ -605,6 +621,32 @@ def _attach_wide_d(arm9, layout, overlays, log, rom=None):
             f"{s.variant.host}), tampon {s.scratch:#010x}")
 
 
+GEN4_BAR = __import__("os").environ.get("OSC_GEN4_BAR", "1") != "0"   # labo : barre Gen 4 (Platine), 0 = echange
+
+
+def _attach_gen4(layout, overlays, log, rom):
+    """Barre Gen 4 (Platine) si la ROM fournit police, noms et types, si les donnees tiennent apres l'overlay 14 et
+    si le programme tient dans l'ITCM libre ; sinon l'echange plein ecran reste."""
+    from . import gen4_wide
+    if not GEN4_BAR:
+        log("barre Gen 4 : desactivee (OSC_GEN4_BAR=0), echange plein ecran")
+        return
+    spec = gen4_wide.prepare(rom, layout.auto)
+    if spec is None:
+        log("barre Gen 4 : donnees de la ROM non reconnues ou place insuffisante, echange plein ecran")
+        return
+    candidate = dataclasses.replace(layout.auto, wide_d=spec)
+    start = stub_base(candidate)
+    used = [(ram, size + bss) for ram, size, bss, _ in layout.autoload] + list(overlays.values())
+    if any(ram < ITCM_END and ram + size > start for ram, size in used):
+        log("barre Gen 4 : ITCM occupee, echange plein ecran")
+        return
+    layout.auto = candidate
+    lay = gen4_wide.layout_of(spec)
+    log(f"barre Gen 4 : programme {ITCM_END - start} o a {start:#010x}, donnees {len(spec.blob)} o a "
+        f"{spec.data:#010x} (fin de l'overlay {spec.host}, jusqu'a {lay.end:#010x})")
+
+
 def apply(rom_bytes: bytes, log=lambda *_: None) -> tuple:
     """ROM complete -> (ROM avec la couche universelle, Layout). Unsupported si la ROM ne s'y prete pas."""
     import ndspy.codeCompression
@@ -623,6 +665,8 @@ def apply(rom_bytes: bytes, log=lambda *_: None) -> tuple:
     layout = analyse(rom_bytes[:0x200], arm9, overlays)
     if layout.auto and layout.auto.family in ("Black/White", "Black 2/White 2"):
         _attach_wide_d(arm9, layout, overlays, log, rom)
+    elif layout.auto and layout.auto.family == "Platinum":
+        _attach_gen4(layout, overlays, log, rom)
     log(f"{layout.code} {layout.title} : gestionnaire {layout.irq_addr:#010x}, couche a {stub_base(layout):#010x}")
     if layout.auto:
         log(f"bascule automatique {layout.auto.family} : "
@@ -631,7 +675,10 @@ def apply(rom_bytes: bytes, log=lambda *_: None) -> tuple:
         for off, new in layout.auto.a9_patches:
             log(f"ARM9 retouche a {layout.base + off:#010x} : {new.hex()} (interface du moteur A en haut)")
     rom.arm9 = patch_arm9(arm9, layout)
-    if layout.auto and layout.auto.wide_d:
+    if layout.auto and is_gen4(layout.auto.wide_d):
+        from . import gen4_wide
+        gen4_wide.extend_host(rom, layout.auto.wide_d)
+    elif layout.auto and layout.auto.wide_d:
         from . import wide_d as wd
         wd.patch_prompts(rom, layout.auto.wide_d, log)
         if layout.auto.wide_d.details:
