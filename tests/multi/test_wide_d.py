@@ -803,5 +803,73 @@ class LKey(unittest.TestCase):
         self.assertEqual(white, {(3, j) for j in range(2, 7)} | {(4, 6), (5, 6), (6, 6)})   # « L », pas « Y »
 
 
+
+def region_pixel(buf, x, y):
+    """Index de palette du pixel (x, y) ecran dans le tampon de la zone (cases 32 x 8, 4 bpp)."""
+    ry = y - attack_bar.REGION_Y
+    s = (ry // 8) * 32 + x // 8
+    b = buf[s * 32 + (ry % 8) * 4 + (x % 8) // 2]
+    return (b >> 4) if x & 1 else (b & 15)
+
+
+class PPMargin(unittest.TestCase):
+    """Retour utilisateur 2026-12-02 : « les lettres PP touchent le bord du carre ». Aucun pixel du « PP xx/yy »
+    recopie du jeu ne doit etre a moins de 2 px du contour de la boite (au moins 2 px de fond entre les deux)."""
+
+    OUTLINE = attack_bar.edge(attack_bar.rounded(attack_bar.BOX_G5[0], attack_bar.Y0 + attack_bar.BOX_G5[1],
+                                                 attack_bar.BOX_G5[2], attack_bar.BOX_G5[3], 2))
+
+    def ink_window(self, m, cols):
+        """Fenetre bitmap du bas : encre (corps 1 / ombre 2) dans les colonnes `cols` des quatre PP, partout ailleurs
+        du bruit sans encre ; le jeu dessine « PP xx/yy » a gauche ou a droite selon la largeur."""
+        raw = bytearray(384 * 32)
+        for k in range(4):
+            qx, qy = (k & 1) * 128, (k >> 1) * 48
+            for y in range(qy + 20, qy + 48):
+                for x in cols:
+                    v = 1 + ((x + y) & 1)
+                    i = (y // 8 * 32 + (qx + x) // 8) * 32 + (y % 8) * 4 + ((qx + x) % 8) // 2
+                    raw[i] |= v << (4 * ((qx + x) & 1))
+        m.mem.regions[[r[2] for r in m.mem.regions].index("bg-b")][1][
+            0x18000 + BMP_TILE0 * 32:0x18000 + BMP_TILE0 * 32 + len(raw)] = raw
+        return bytes(raw)
+
+    def check(self, buf, label):
+        bx, by, bw, bh = attack_bar.BOX_G5
+        ink = {(x, y) for y in range(attack_bar.Y0 + by + 2, attack_bar.Y0 + by + bh - 2)
+               for x in range(bx + 1, bx + bw - 1)
+               if (x, y) not in self.OUTLINE and region_pixel(buf, x, y) in (attack_bar.I_WHITE, attack_bar.I_DARK)
+               and (x, y)[1] >= 168}
+        self.assertTrue(ink, label)
+        near = [(x, y) for x, y in ink for ox, oy in self.OUTLINE if max(abs(x - ox), abs(y - oy)) < 3]
+        self.assertEqual(near, [], label)
+
+    def test_pp_text_keeps_two_pixels_from_the_box_outline(self):
+        widths = {"Noire, PP 40/40": range(51, 105), "Noire 2, PP 40/40": range(53, 105),
+                  "a gauche, etroit": range(51, 85), "a droite, etroit": range(73, 105),
+                  "debordant (pire cas)": range(40, 128)}
+        for label, cols in widths.items():
+            for sel in (0, 3):
+                m = Machine(page_scroll=256)
+                _, badges = moves_page(m, sel=sel)
+                bitmap = self.ink_window(m, cols)
+                m.irq()
+                self.assertEqual(bar_tiles(m), attack_bar.render(bitmap, badges, sel)[0], label)   # ARM = modele
+                self.check(bar_tiles(m), f"{label}, attaque {sel}")
+                if "pire" not in label:                       # texte reel du jeu (x 51-104, rangees 28-38) : rien rogne
+                    dx0, dy0 = attack_bar.PP_DST[0] - 51, attack_bar.PP_DST[1] - 26
+                    for x in cols:
+                        for y in range(28, 39):
+                            want = attack_bar.I_WHITE if (x + y) & 1 == 0 else attack_bar.I_DARK
+                            self.assertEqual(region_pixel(bar_tiles(m), dx0 + x, dy0 + y), want, (label, x, y))
+
+    def test_box_is_wider_and_the_badge_does_not_move(self):
+        self.assertEqual(attack_bar.BOX_G5, (attack_bar.BOX[0] - 3, attack_bar.BOX[1], attack_bar.BOX[2] + 4,
+                                             attack_bar.BOX[3]))
+        self.assertEqual(attack_bar.BADGE, (208, 152))
+        self.assertEqual(attack_bar.PP_DST, (196, 169, 54, 15))
+        self.assertEqual(attack_bar.blits()[4][:2], (51, 26))                       # tout le texte du jeu recopie
+
+
 if __name__ == "__main__":
     unittest.main()
