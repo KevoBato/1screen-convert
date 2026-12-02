@@ -101,7 +101,8 @@ class HeartGoldBehindItsAdapter(unittest.TestCase):
     def test_variant_keys_are_the_historical_four(self):
         self.assertEqual(HG.variant_keys, {"ui_layer", "resource_set", "code_patch_set", "resident_patch_set"})
         # AN04-FIX : SoulSilver declare une cle de plus (`hook_patch_set`) ; HeartGold garde ses quatre.
-        self.assertEqual(registry.VARIANT_TRANSFORM_KEYS, set(HG.variant_keys) | {"hook_patch_set"})
+        # LAB HGSS BAR : SoulSilver declare aussi `move_bar_set` (barre des attaques, experimentale).
+        self.assertEqual(registry.VARIANT_TRANSFORM_KEYS, set(HG.variant_keys) | {"hook_patch_set", "move_bar_set"})
 
     def test_the_base_name_is_the_historical_name(self):
         self.assertEqual(HG.base_output_name, registry.HISTORICAL)

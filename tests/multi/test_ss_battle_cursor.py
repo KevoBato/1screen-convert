@@ -286,7 +286,7 @@ class F_Registry(unittest.TestCase):
     def setUp(self):
         self.reg = Registry.load()
         self.base = next(p for p in self.reg.profiles if p.id == SS_ID)
-        self.variant = next(v for v in self.reg.variants if v.profile == SS_ID)
+        self.variant = next(v for v in self.reg.variants if v.profile == SS_ID and v.id == "curseur-combat")
         self.identity = dataclasses.replace(describe(fake_ss()), sha256=self.base.sha256, sha1=self.base.sha1,
                                             size=self.base.size, game_code=self.base.game_code)
 

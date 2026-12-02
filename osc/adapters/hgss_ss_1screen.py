@@ -16,7 +16,11 @@ Aucune duplication du moteur : la conversion est celle de `Hgss1ScreenAdapter` (
 from __future__ import annotations
 
 from ..errors import EngineFailure, Refusal
-from . import AdapterOutput, hgss_hook, hgss_ss_spec
+import dataclasses
+import hashlib
+
+from . import AdapterOutput, hgss_hook, hgss_movebar, hgss_ss_spec
+from .spec import StageTrace
 from .hgss_1screen import Hgss1ScreenAdapter, _load
 
 NAME = hgss_ss_spec.NAME
@@ -44,6 +48,10 @@ class HgssSs1ScreenAdapter(Hgss1ScreenAdapter):
         if transform.get("theme") != hgss_ss_spec.THEME:
             raise Refusal("PROFILE_OPTION_INVALID",
                           f"SoulSilver utilise le theme {hgss_ss_spec.THEME!r} de l'amont.", field="theme")
+        bar = transform.get("move_bar_set")
+        if bar is not None and (bar not in hgss_movebar.SS_PATCH_SETS or "hook_patch_set" in transform):
+            raise Refusal("PROFILE_OPTION_INVALID", f"Barre des attaques inconnue ou combinee : {bar!r}.",
+                          field="move_bar_set")
         hook = transform.get("hook_patch_set")
         if hook is not None and hook not in hgss_hook.PATCH_SETS:
             raise Refusal("PROFILE_OPTION_INVALID", f"Correctif de la charge utile inconnu : {hook!r}.",
@@ -60,6 +68,8 @@ class HgssSs1ScreenAdapter(Hgss1ScreenAdapter):
             except hgss_hook.HookPatchError as exc:
                 raise Refusal(exc.code, exc.message) from exc
             versions["hook_patch_set"] = hook
+        if bar is not None:
+            versions["move_bar_set"] = bar
         versions["adapter_version"] = VERSION
         versions["adapter"] = NAME
         return versions
@@ -87,4 +97,18 @@ class HgssSs1ScreenAdapter(Hgss1ScreenAdapter):
                 raise Refusal(exc.code, exc.message) from exc
         if [s.stage for s in out.stages] != ["upstream_patch"]:
             raise EngineFailure("ADAPTER_FAILED", "Etape inattendue dans une conversion SoulSilver.")
-        return out
+        bar = transform.get("move_bar_set")
+        if bar is None:
+            return out
+        chosen = hgss_movebar.SS_PATCH_SETS.get(bar)
+        if chosen is None:
+            raise EngineFailure("ADAPTER_FAILED", f"Barre des attaques inconnue : {bar!r}.")
+        try:
+            data = hgss_movebar.apply(out.data, chosen)
+        except hgss_movebar.MoveBarError as exc:
+            raise Refusal(exc.code, exc.message) from exc
+        except (ValueError, KeyError, IndexError) as exc:
+            raise EngineFailure("ADAPTER_FAILED", f"Barre des attaques : {type(exc).__name__}.") from exc
+        trace = StageTrace("move_bar", hashlib.sha256(data).hexdigest(), len(data))
+        return dataclasses.replace(out, data=data, log=out.log + ("  Move bar : top of the main arena",),
+                                   stages=out.stages + (trace,))

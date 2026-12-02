@@ -270,5 +270,33 @@ class RealDump(unittest.TestCase):
         self.assertTrue(any(m.vram[a:a + ab.PANEL_SLOTS * 2]))
 
 
+SS_OUT = os.environ.get("OSC_SS_OUT", "")             # sortie SoulSilver 13faa035 (privee, labo)
+SS_BAR_SHA = "120f3d6013f0ebfcfef0e2f24619aa42c5a0591e918dfbc38c2f31cd56c76743"
+
+
+class SoulSilverOption(unittest.TestCase):
+    def test_the_option_cannot_be_combined_with_the_cursor_patch(self):
+        from osc.adapters import hgss_ss_1screen as ss
+        from osc.errors import Refusal
+        for t in ({"theme": "soulsilver", "move_bar_set": "gen4-move-bar-ss", "hook_patch_set": "battle-cursor-shown"},
+                  {"theme": "soulsilver", "move_bar_set": "inconnue"}):
+            with self.assertRaises(Refusal) as e:
+                ss.HgssSs1ScreenAdapter().preflight(t)
+            self.assertEqual((e.exception.code, e.exception.details.get("field")),
+                             ("PROFILE_OPTION_INVALID", "move_bar_set"))
+
+    def test_the_hg_set_and_the_ss_set_are_distinct(self):
+        self.assertNotIn(mb.GEN4_MOVE_BAR_SS, mb.PATCH_SETS)
+        self.assertNotIn(mb.GEN4_MOVE_BAR, mb.SS_PATCH_SETS)
+        self.assertNotEqual(mb.SS_PATCH_SETS[mb.GEN4_MOVE_BAR_SS].base_sha256, mb.PATCH_SETS[mb.GEN4_MOVE_BAR].base_sha256)
+
+    @unittest.skipUnless(SS_OUT and os.path.exists(SS_OUT), "sortie SoulSilver absente (laboratoire prive)")
+    def test_soulsilver_output_is_the_pinned_one(self):
+        data = pathlib.Path(SS_OUT).read_bytes()
+        out = mb.apply(data, mb.SS_PATCH_SETS[mb.GEN4_MOVE_BAR_SS])
+        self.assertEqual(hashlib.sha256(out).hexdigest(), SS_BAR_SHA)
+        with self.assertRaises(mb.MoveBarError):
+            mb.apply(data, mb.PATCH_SETS[mb.GEN4_MOVE_BAR])                 # base HeartGold attendue
+
 if __name__ == "__main__":
     unittest.main()

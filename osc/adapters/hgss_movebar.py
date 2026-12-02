@@ -19,6 +19,7 @@ NOT_APPLIED = "MOVE_BAR_NOT_APPLIED"
 UNSUPPORTED = "MOVE_BAR_UNSUPPORTED"
 
 GEN4_MOVE_BAR = "gen4-move-bar"
+GEN4_MOVE_BAR_SS = "gen4-move-bar-ss"
 
 
 class MoveBarError(Exception):
@@ -43,6 +44,15 @@ PATCH_SETS = {
         requires=X7_OPTIONS,
         base_sha256="a558ec7e74e691a3609db9425d276aedecc7a809e9030dde8561a8ce6418542b",
         result_sha256="0ba83dc011b764225fd1abafd3563773dc7ce4e67a66621d29866da471d91c78",
+    ),
+}
+
+# SoulSilver FR (profil experimental IPGF-ba78f6ff) : sur la sortie du profil 13faa035 (aucune option de variante)
+SS_PATCH_SETS = {
+    GEN4_MOVE_BAR_SS: MoveBarSet(
+        requires=(),
+        base_sha256="13faa035c9810b640b3cdce1b29d45b1d7eca6919c028d2f01a8bb319c036c5e",
+        result_sha256="120f3d6013f0ebfcfef0e2f24619aa42c5a0591e918dfbc38c2f31cd56c76743",
     ),
 }
 

@@ -115,7 +115,7 @@ class Reproducible(unittest.TestCase):
                                 "from osc.registry import Registry;r=Registry.load();"
                                 "import importlib.util as u;print(u.find_spec('osc.lab') is None, len(r.variants))",
                                 str(root / "moteur")], capture_output=True, text=True)
-            self.assertEqual(p.stdout.split(), ["True", "10"], p.stderr)  # 9 HeartGold + curseur-combat (SS)
+            self.assertEqual(p.stdout.split(), ["True", "11"], p.stderr)  # 9 HeartGold + 2 SoulSilver
 
 
 if __name__ == "__main__":

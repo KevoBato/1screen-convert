@@ -121,7 +121,8 @@ class Loading(unittest.TestCase):
         self.assertEqual(hg[0].input_sha256, loaded.profiles[0].sha256)
         self.assertEqual(hg[0].transform, {"ui_layer": "crossover-x1"})
         self.assertEqual(hg[0].ui.get("validated"), False)
-        self.assertEqual([v.id for v in loaded.variants if v.profile != loaded.profiles[0].id], ["curseur-combat"])
+        self.assertEqual([v.id for v in loaded.variants if v.profile != loaded.profiles[0].id],
+                         ["barre-attaques", "curseur-combat"])
 
     def test_shipped_profile_uses_no_layer(self):
         self.assertNotIn("ui_layer", Registry.load().profiles[0].transform)
