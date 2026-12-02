@@ -8,7 +8,7 @@ input_sha256 = "ee540ea4eff5268e8b7a85bc63db654c627dd82c25ebe921211870646b25356a
 
 demonstrated = [
   "melonDS 1.1 (banc A0), combat sauvage Route 30 : barre des attaques sur la scene (noms redessines, couleurs des types, PP), croix 2 x 2, ANNULER, case vide",
-  "Y maintenue : panneau de details (nom, type, POUVOIR, PRECISION, description du jeu)",
+  "Languette « L Info » au-dessus de la barre ; L maintenue : panneau de details (nom, type, POUVOIR, PRECISION, description du jeu) ; L n'est pas transmise au jeu sur la page des attaques (mode « L = A » sans effet)",
   "Attaque lancee, PP decomptes, retour au menu de combat x7 ; B : retour au menu x7",
   "Sac et equipe en plein ecran comme x7 ; changement de Pokemon ; fuite et retour au terrain ; menu X intact",
   "L+R sur la page des attaques : page native du jeu, L+R de nouveau : la barre",
@@ -30,8 +30,8 @@ code_patch_set = "battle-grid-2x2"
 resident_patch_set = "gen4-move-bar"
 
 [output]
-size = 127582920
-sha256 = "0ba83dc011b764225fd1abafd3563773dc7ce4e67a66621d29866da471d91c78"
+size = 127583432
+sha256 = "0c86bb84385a8473dfe4a1a1cf00f3a79260c147de97b7993a691d8840fa05ed"
 
 [ui]
 layer = "osc-gba-compact-grid"

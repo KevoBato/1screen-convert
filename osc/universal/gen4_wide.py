@@ -48,7 +48,10 @@ OBJ_B, OBJ_B_END = 0x06600000, 0x06604000    # tuiles OBJ du bas (banque I, 16 K
 WIN_CMD = ((8 << 8 | 120), (152 << 8 | 184))  # fenetre 0 : zone du message (cases 1-14, rangees 19-22)
 WIN_BAR = ((0 << 8 | 255), (144 << 8 | 192))  # fenetre 1 : la barre (la colonne 255 reste au jeu)
 WININ = 0x2D << 8 | 0x3F                     # fenetre 1 : BG0, BG2, BG3, effets ; fenetre 0 : tout
+WININ_MOVES = 0x2D << 8 | 0x2D               # page des attaques : fenetre 0 = languette L (sans sprites ni BG1)
 WINOUT = 0x3F
+KEY_L = 0x200                                # touche des details (L maintenue) ; retiree au jeu sur la page des attaques
+KEY_DETAILS = KEY_L
 
 
 @dataclasses.dataclass(frozen=True)
@@ -61,7 +64,7 @@ class Gen4Spec:
     kind: str = "gen4"
     key_site: int = -1                       # decalage dans l'ARM9 du « bl » vers l'ajustement des touches, -1 : aucun
     key_orig: int = 0                        # cible d'origine de ce bl (bit 0 = Thumb)
-    ddata: int = 0                           # details (Y) : bloc a la fin de l'overlay `dhost`, 0 = pas de panneau
+    ddata: int = 0                           # details (L) : bloc a la fin de l'overlay `dhost`, 0 = pas de panneau
     dblob: bytes = b""
     dhost: int = 21
 
@@ -270,7 +273,7 @@ def prepare(rom, auto, host: int = 14, limit_ovl: int = 16, family: str = "Plati
     _LAYOUT_CACHE[(base, len(blob))] = lay
     ddata, dblob = 0, b""
     dh = ovs.get(21)
-    if dh is not None and key:                                     # Y lue par l'accroche des touches
+    if dh is not None and key:                                     # L lue par l'accroche des touches
         dbase = (dh.ramAddress + len(dh.data) + dh.bssSize + 31) & ~31
         try:
             dblob, dlay = build_details(rom, dbase)
@@ -328,6 +331,13 @@ def _remap_fields() -> str:
         orr r0, r0, r2
         str r0, [r1, #{off:#x}]""")
     return "\n".join(out)
+
+
+def _mask_fields(bits: int) -> str:
+    """Retire `bits` des champs de touches du jeu (r1 = gSystem ; detruit r0)."""
+    return "\n".join(f"""        ldr r0, [r1, #{off:#x}]
+        bic r0, r0, #{bits:#x}
+        str r0, [r1, #{off:#x}]""" for off in KEY_FIELDS)
 
 
 def _bytes_words(values) -> str:
@@ -1736,23 +1746,26 @@ bs_same:
         mov r0, #0
         strh r0, [ip, #0x18]
         strh r0, [ip, #0x1A]
-        ldr r0, ={WIN_CMD[0]:#x}
+        cmp r4, #2
+        ldreq r0, ={WIN_CMD[0]:#x}
+        ldrne r0, ={g.TAB_WINDOW[0]:#x}
         strh r0, [ip, #0x40]
         ldr r0, ={WIN_BAR[0]:#x}
         strh r0, [ip, #0x42]
-        ldr r0, ={WIN_CMD[1]:#x}
+        cmp r4, #2
+        ldreq r0, ={WIN_CMD[1]:#x}
+        ldrne r0, ={g.TAB_WINDOW[1]:#x}
         strh r0, [ip, #0x44]
         ldr r0, ={WIN_BAR[1]:#x}
         strh r0, [ip, #0x46]
-        ldr r0, ={WININ:#x}
+        cmp r4, #2
+        ldreq r0, ={WININ:#x}
+        ldrne r0, ={WININ_MOVES:#x}
         strh r0, [ip, #0x48]
         mov r0, #{WINOUT}
         strh r0, [ip, #0x4A]
         ldr r0, [ip]
-        bic r0, r0, #0x6000
-        orr r0, r0, #0x4000
-        cmp r4, #2
-        orreq r0, r0, #0x2000
+        orr r0, r0, #0x6000
         str r0, [ip]
         ldr r1, =SAVE
         ldr r1, [r1, #8]
@@ -1887,16 +1900,25 @@ write_pals:
 
 {_det_source(spec) if spec.ddata else _det_stub()}
 
-@ ---------------------------------------------------------------- croix : grille 2 x 2 -> touches natives
-@ appele en Thumb (blx) a la place du bl de l'ajustement des touches ; r1 = gSystem
+@ ---------------------------------------------------------------- touches : L (details) puis croix 2 x 2
+@ appele en Thumb (blx) a la place du bl de l'ajustement des touches ; r1 = gSystem. Les touches maintenues sont
+@ relevees AVANT l'ajustement du jeu (le mode « L = A » des options changerait L en A) ; sur la page des attaques,
+@ L est retiree des champs du jeu (maintenues, appuyees, repetees) : elle ne sert qu'aux details, jamais a choisir.
+@ L+R (echange) est lu dans KEYINPUT par l'interruption : non concerne. L'ajustement d'origine relit gSystem.
 key_hook:
         push {{r1, r4, lr}}
-        ldr ip, ={spec.key_orig:#x}
-        blx ip
-        pop {{r1}}
         ldr r0, [r1, #0x44]
         ldr r2, =G_KEYS
         str r0, [r2]
+        ldr r2, =G_MODE
+        ldr r2, [r2]
+        cmp r2, #3
+        bne kh_orig
+{_mask_fields(KEY_L)}
+kh_orig:
+        ldr ip, ={spec.key_orig:#x}
+        blx ip
+        pop {{r1}}
         ldr r0, =G_MODE
         ldr r0, [r0]
         cmp r0, #2
@@ -1958,7 +1980,7 @@ det_hide:
 
 
 def _det_source(spec) -> str:
-    """Etat 2 (Y maintenue) : panneau de details de l'attaque choisie (portage du panneau de Noire, wide_d), theme
+    """Etat 2 (L maintenue) : panneau de details de l'attaque choisie (portage du panneau de Noire, wide_d), theme
     blanc ; donnees et tampon a la fin de l'overlay 21 (charge pendant tout le combat)."""
     from . import attack_bar as ab
     from . import gen4_bar as g
@@ -1990,13 +2012,13 @@ dh_clr:
         bne dh_clr
         bx lr
 
-@ Etat 2 : Y maintenue, attaque reconnue, overlay 21 charge -> panneau ; garde r4-r11
+@ Etat 2 : L maintenue, attaque reconnue, overlay 21 charge -> panneau ; garde r4-r11
 det_step:
         push {{r4-r11, lr}}
         ldr r11, =DSTATE
         ldr r0, =G_KEYS
         ldr r0, [r0]
-        tst r0, #0x800
+        tst r0, #{KEY_DETAILS:#x}
         beq dt_hide
         ldr r0, =G_DHOST
         ldr r0, [r0]

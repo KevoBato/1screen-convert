@@ -128,7 +128,9 @@ class RealDumps(unittest.TestCase):
         for r, colours in rows.items():
             self.assertEqual(m.row(r), list(colours), f"palette {r}")
         self.assertEqual(m.r16(0x0400000C), w.BG2CNT)
-        self.assertEqual(m.mem.read(0x04000000, 4) & 0x6000, 0x4000)
+        self.assertEqual(m.mem.read(0x04000000, 4) & 0x6000, 0x6000)     # fenetres 0 (languette) et 1 (barre)
+        self.assertEqual((m.r16(0x04000040), m.r16(0x04000044), m.r16(0x04000048)),
+                         (g.TAB_WINDOW[0], g.TAB_WINDOW[1], w.WININ_MOVES))
         self.assertEqual(m.r16(0x04000304) & 0x8000, 0x8000)            # pas d'echange
 
     def test_moves_names_are_osc_font(self):
@@ -243,10 +245,10 @@ class RealDumps(unittest.TestCase):
         buf = self._model_check(m)
         self.assertNotEqual(buf, before.tiles())                         # libelle dans la boite
 
-    def test_details_panel_with_y(self):
+    def test_details_panel_with_l(self):
         from osc.universal import attack_bar as ab
         m = Machine("c13/pt-att")
-        m.w32(m.syms["G_KEYS"], 0x800)                                   # Y maintenue (lue par l'accroche)
+        m.w32(m.syms["G_KEYS"], w.KEY_L)                                 # L maintenue (lue par l'accroche)
         m.irq()
         c = setup_rom()
         d = w.dlayout_of(m.spec)
@@ -266,10 +268,11 @@ class RealDumps(unittest.TestCase):
                          [(e2 >> 12) << 12 | (w.PANEL_TILE0 + k) for k, e2 in enumerate(g.panel_map())])
         self.assertEqual(m.mem.read(0x04000000, 4) & 0x6000, 0x6000)
         self.assertEqual(m.r16(0x04000040), w.WIN_PANEL[0])
-        m.w32(m.syms["G_KEYS"], 0)                                       # Y relachee : panneau efface
+        m.w32(m.syms["G_KEYS"], 0)                                       # L relachee : panneau efface
         m.irq()
         self.assertFalse(any(m.vram[mp:mp + ab.PANEL_SLOTS * 2]))
-        self.assertEqual(m.mem.read(0x04000000, 4) & 0x6000, 0x4000)
+        self.assertEqual(m.mem.read(0x04000000, 4) & 0x6000, 0x6000)
+        self.assertEqual(m.r16(0x04000040), g.TAB_WINDOW[0])             # fenetre 0 rendue a la languette
 
     def test_key_site_found(self):
         import ndspy.codeCompression
@@ -295,6 +298,8 @@ class RealDumps(unittest.TestCase):
                 cpu.r[13], cpu.r[14], cpu.r[1] = 0x02300000, 0x02000004, gsys
                 cpu.run(m.syms["key_hook"], 0x02000004)
                 want = g.remap_keys(sel if mode == 2 else None, bit | 0x301)
+                if mode == 3:
+                    want &= ~w.KEY_L                                     # page des attaques : L retiree au jeu
                 for off in w.KEY_FIELDS:
                     self.assertEqual(m.mem.read(gsys + off, 4), want, (mode, sel, bit, off))
 
@@ -389,16 +394,16 @@ class MoreReal(unittest.TestCase):
         m = Machine("c13/pt-att", spec=spec)
         m.w32(stub, 0xE12FFF1E)
         gsys = 0x021BF85C
-        m.w32(gsys + 0x44, 0x800)
+        m.w32(gsys + 0x44, 0xA00)
         cpu = armsim.Cpu(m.mem)
         cpu.r[13], cpu.r[14], cpu.r[1] = 0x02300000, 0x02000004, gsys
         cpu.run(m.syms["key_hook"], 0x02000004)
-        self.assertEqual(m.mem.read(m.syms["G_KEYS"], 4), 0x800)
+        self.assertEqual(m.mem.read(m.syms["G_KEYS"], 4), 0xA00)
 
     def test_panel_erased_when_page_changes(self):
         from osc.universal import attack_bar as ab
         m = Machine("c13/pt-att")
-        m.w32(m.syms["G_KEYS"], 0x800)
+        m.w32(m.syms["G_KEYS"], w.KEY_L)
         m.irq()
         mp = w.MAP_ADDR - 0x06000000 + ab.PANEL_ROW0 * 64
         self.assertTrue(any(m.vram[mp:mp + ab.PANEL_SLOTS * 2]))

@@ -17,7 +17,7 @@ from tests.multi import armsim
 
 X7 = os.environ.get("OSC_HG_X7", "")                    # sortie x7 a558ec7e (privee, labo)
 DUMPS = os.environ.get("OSC_HG_DUMPS", "")              # hg-att.ram / .vram / .pal (prives, labo)
-X9_SHA = "0ba83dc011b764225fd1abafd3563773dc7ce4e67a66621d29866da471d91c78"
+X9_SHA = "0c86bb84385a8473dfe4a1a1cf00f3a79260c147de97b7993a691d8840fa05ed"
 ARENA_LO_SEEN = 0x023C0130                              # bas de l'arene principale releve en combat (x7)
 
 
@@ -83,7 +83,7 @@ class Patch(unittest.TestCase):
         self.assertEqual(hashlib.sha256(a).hexdigest(), X9_SHA)
         self.assertEqual(a, mb.apply(c["data"], chosen))
 
-    def test_only_four_places_of_the_arm9_change(self):
+    def test_only_five_places_of_the_arm9_change(self):
         c = setup()
         sites, p = c["sites"], c["plan"]
         new = gh.patch_arm9(c["arm9"], sites, p)
@@ -96,10 +96,16 @@ class Patch(unittest.TestCase):
         site = gh.MAIN_LOOP_SITE - 0x02000000
         self.assertEqual(new[site:site + 4], gh.thumb_blx(gh.MAIN_LOOP_SITE, p.frame_entry))
         self.assertEqual(struct.unpack_from("<I", new, sites.irq_off)[0], swap.branch(sites.irq_addr, p.entry))
+        self.assertEqual(sites.key_site + 0x02000000, 0x0201A556)          # bl de la mise a jour des touches
+        self.assertEqual(new[sites.key_site:sites.key_site + 4], gh.thumb_blx(0x0201A556, p.key_hook))
         old_img = c["arm9"][:sites.list_off]
-        same = [i for i in range(0, len(old_img), 4) if new[i:i + 4] != old_img[i:i + 4]]
-        self.assertEqual(sorted(same), sorted([gh.AUTOLOAD_LIST, gh.AUTOLOAD_LIST + 4, site, sites.irq_off,
-                                               sites.hi_literal]))
+        changed = {i for i in range(0, len(old_img), 2) if new[i:i + 2] != old_img[i:i + 2]}
+        allowed = set()
+        for a, n in ((gh.AUTOLOAD_LIST, 8), (site, 4), (sites.irq_off, 4), (sites.hi_literal, 4),
+                     (sites.key_site, 4)):
+            allowed |= set(range(a, a + n, 2))
+        self.assertTrue(changed <= allowed, sorted(changed - allowed))
+        self.assertIn(sites.key_site, changed)
 
     def test_main_loop_wrapper_calls_the_hook_then_the_screen_choice(self):
         c = setup()
@@ -197,6 +203,11 @@ class Machine:
     def r16(self, a):
         return self.mem.read(a, 2)
 
+    def p_sym(self, name):
+        if not hasattr(self, "_syms"):
+            self._syms = gh._assemble(self.s, self.p.base, self.c["rom"])[1]
+        return self._syms[name]
+
     def tiles(self):
         a = w.CHAR_ADDR - 0x06000000 + 32
         return bytes(self.vram[a:a + 256 * 32])
@@ -259,19 +270,24 @@ class RealDump(unittest.TestCase):
         m.hg_pow(0)                                                       # autre page : rien
         self.assertEqual(m.r16(0x04000304), 0x020F)
 
-    def test_y_held_draws_the_details_panel(self):
+    def test_l_held_draws_the_details_panel_and_y_does_not(self):
+        import osc.universal.attack_bar as ab
         m = Machine()
         m.irq()
-        held = m.s.config["pad_held"]
-        m.mem.write(held, m.mem.read(held, 4) | 0x800, 4)
-        m.irq()
-        import osc.universal.attack_bar as ab
         a = w.MAP_ADDR - 0x06000000 + ab.PANEL_ROW0 * 64
+        m.mem.write(m.p_sym("G_KEYS"), 0x800, 4)                          # Y : rendue au jeu, pas de panneau
+        m.irq()
+        self.assertFalse(any(m.vram[a:a + ab.PANEL_SLOTS * 2]))
+        m.mem.write(m.p_sym("G_KEYS"), w.KEY_L, 4)                        # L maintenue (relevee par key_hook)
+        m.irq()
         self.assertTrue(any(m.vram[a:a + ab.PANEL_SLOTS * 2]))
+        m.mem.write(m.p_sym("G_KEYS"), 0, 4)                              # relachee : panneau efface
+        m.irq()
+        self.assertFalse(any(m.vram[a:a + ab.PANEL_SLOTS * 2]))
 
 
 SS_OUT = os.environ.get("OSC_SS_OUT", "")             # sortie SoulSilver 13faa035 (privee, labo)
-SS_BAR_SHA = "120f3d6013f0ebfcfef0e2f24619aa42c5a0591e918dfbc38c2f31cd56c76743"
+SS_BAR_SHA = "1cc4ed04845428510cd92aa6f441fab96a3e619c7bab4280f3dcec37fb180942"
 
 
 class SoulSilverOption(unittest.TestCase):
