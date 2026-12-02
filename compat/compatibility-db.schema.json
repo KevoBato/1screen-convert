@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rob-nrv/1screen-convert/compat/compatibility-db.schema.json",
+  "title": "1Screen Convert compatibility database",
+  "description": "Schema version 1. internal = tested by the project; community = volunteer reports, never VERIFIED automatically. No ROM, save, path or personal data.",
+  "type": "object",
+  "required": ["schema_version", "internal", "community"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "generated_by": {"type": "string"},
+    "converter_version": {"type": "string"},
+    "statuses": {"type": "array", "items": {"$ref": "#/$defs/status"}},
+    "notes": {"type": "string"},
+    "internal": {"type": "array", "items": {"$ref": "#/$defs/entry"}},
+    "community": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {"$ref": "#/$defs/entry"},
+          {"properties": {"source": {"const": "community"}, "status": {"not": {"const": "VERIFIED"}}}}
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "status": {"enum": ["UNTESTED", "CONVERTS", "BOOTS", "MENUS_PASS", "BATTLE_PASS", "GAMEPLAY_LIMITED", "VERIFIED", "BROKEN"]},
+    "check": {"enum": ["untested", "pass", "fail", "partial"]},
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "status", "family", "title_id", "converter_version", "date"],
+      "properties": {
+        "id": {"type": "string"},
+        "source": {"enum": ["internal", "community"]},
+        "status": {"$ref": "#/$defs/status"},
+        "evidence": {"enum": ["none", "user_report", "screenshot", "emulator_session", "maintainer_reproduced"]},
+        "family": {"type": "string"},
+        "title_id": {"type": "string", "description": "Public 4-character game code, for example CPUF"},
+        "region": {"type": "string"},
+        "romhack": {"type": "string"},
+        "romhack_version": {"type": "string"},
+        "converter_version": {"type": "string"},
+        "os": {"type": "string", "description": "Operating system family and release only"},
+        "emulator": {"type": "string"},
+        "converts": {"$ref": "#/$defs/check"},
+        "boots": {"$ref": "#/$defs/check"},
+        "menus": {"$ref": "#/$defs/check"},
+        "battles": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "single": {"$ref": "#/$defs/check"},
+            "double": {"$ref": "#/$defs/check"},
+            "triple": {"$ref": "#/$defs/check"},
+            "rotation": {"$ref": "#/$defs/check"}
+          }
+        },
+        "bugs": {"type": "array", "items": {"type": "string"}},
+        "date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+        "notes": {"type": "string"}
+      }
+    }
+  }
+}

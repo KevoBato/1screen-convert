@@ -62,7 +62,7 @@ class RomConvertView:
         self.drop = DropTarget()
         self._after = None
         self._keys = {}
-        self.help_window = self.notes_window = None
+        self.help_window = self.notes_window = self.report_window = None
         self.scale = max(1.0, root.winfo_fpixels("1i") / 96.0)
         work_w, work_h = _work_area(root)
         w = min(int(1440 * self.scale), work_w - int(16 * self.scale))
@@ -251,9 +251,12 @@ class RomConvertView:
         nav.grid(row=1, column=0, sticky="ew", padx=px(16))
         nav.grid_columnconfigure(0, weight=1)
         self.nav = []
+        # CLOSURE-02 : « Report compatibility » (Signaler la compatibilite) dans la barre laterale, toujours visible ;
+        # signalement volontaire, rien n'est envoye par l'application
         for row, (text, command, active) in enumerate((("Conversion", lambda: None, True),
                                                        ("Reports", self.on_reports, False),
-                                                       ("Help", self.show_help, False))):
+                                                       ("Help", self.show_help, False),
+                                                       ("Report compatibility", self.show_report, False))):
             item = self._nav_item(nav, text, command, active)
             item.grid(row=row, column=0, sticky="ew", pady=px(2))
             self.nav.append(item)
@@ -642,13 +645,16 @@ class RomConvertView:
         cv.create_text((ax0 + ax1) / 2, ay + px(18), text=m.arrow_label, font=self.f["small_head"], fill=COL["cyan_ink"])
         # legendes alignees sur une meme ligne
         ty = y_mid + art_h / 2 + px(22)
+        # CLOSURE-02 : a 150 % les dessins retrecissent (scale < 1) mais pas les legendes : largeur bornee par
+        # l'ecart des deux centres (sinon « Two screens... » chevauche « One screen... », capture 1920x1080-150)
+        cap_w = max(px(90), min(px(190), (xa + aw / 2) - (x0 + bw / 2) - px(28)))
         for cx, title, text in ((x0 + bw / 2, "Your game", "Two screens: action on top, menus below."),
                                 (xa + aw / 2, "After conversion",
                                  m.after_caption)):
-            half = px(95)
+            half = cap_w / 2
             cx = min(max(cx, half + px(10)), w - half - px(10))      # la legende reste dans la carte
             cv.create_text(cx, ty, text=title, font=self.f["btn"], fill=COL["ink1"])
-            cv.create_text(cx, ty + px(12), text=text, font=self.f["small"], fill=COL["ink3"], width=px(190),
+            cv.create_text(cx, ty + px(12), text=text, font=self.f["small"], fill=COL["ink3"], width=cap_w,
                            justify="center", anchor="n")
 
     def _draw_pills(self, force=False):
@@ -781,7 +787,9 @@ class RomConvertView:
         self._start_file(root)
 
     def _on_escape(self, _e=None):
-        if self.notes_window is not None:
+        if self.report_window is not None:
+            self._close("report_window")
+        elif self.notes_window is not None:
             self._close("notes_window")
         elif self.help_window is not None:
             self._close("help_window")
@@ -852,6 +860,56 @@ class RomConvertView:
             ("Shown to work (démontré)", list(ch.demonstrated) or ["—"]),
             ("Limitations (limites)", list(ch.limitations) or ["—"])))
 
+    def show_report(self):
+        """Compatibility report prepared from public facts only; the user copies it and opens the form."""
+        from .. import community
+        if self.report_window is not None:
+            self.report_window.lift()
+            return
+        entry = community.draft_report(getattr(self.controller, "inspection", None), self.controller.result,
+                                       APP_VERSION)
+        try:
+            text = community.issue_text(entry)
+        except community.ReportError:
+            text = "The report could not be prepared without private data; please fill in the form by hand."
+        tk, px = self.tk, self.px
+        win = tk.Toplevel(self.root, bg=COL["card"])
+        win.title("Report compatibility")
+        win.transient(self.root)
+        work_w, work_h = _work_area(self.root)                           # tient a l'ecran a 125 / 150 %
+        win.geometry(f"{min(px(620), work_w - px(20))}x{min(px(560), work_h - px(70))}")   # cadre et titre en plus
+        win.protocol("WM_DELETE_WINDOW", lambda: self._close("report_window"))
+        intro = ("Optional and voluntary. Nothing is sent by 1Screen Convert: copy the text below, then open the "
+                 "public report form in your browser and paste it. No ROM, save, file path or personal data is "
+                 "included. Your report stays unverified until a maintainer reproduces it.")
+        tk.Label(win, text=intro, font=self.f["small"], fg=COL["ink2"], bg=COL["card"], justify="left",
+                 wraplength=px(580)).pack(fill="x", padx=px(20), pady=(px(16), px(8)))
+        row = tk.Frame(win, bg=COL["card"])
+        row.pack(side="bottom", fill="x", padx=px(20), pady=px(14))     # boutons toujours visibles
+        txt = tk.Text(win, wrap="word", font=self.f["small"], fg=COL["ink1"], bg=COL["card"], bd=0, height=8,
+                      padx=px(20), pady=px(8), highlightthickness=1, highlightbackground=COL["line"])
+        txt.insert("end", text)
+        txt.configure(state="disabled")
+        txt.pack(fill="both", expand=True, padx=px(20))
+
+        def copy():
+            self.root.clipboard_clear()
+            self.root.clipboard_append(text)
+            copied.configure(text="Copied.")
+
+        def open_form():
+            import webbrowser
+            webbrowser.open(community.ISSUE_FORM_URL)                     # page publique, aucune donnee dans l'adresse
+
+        tk.Button(row, text="Copy text", command=copy, font=self.f["btn"]).pack(side="left")
+        tk.Button(row, text="Open the report form", command=open_form, font=self.f["btn"]).pack(side="left",
+                                                                                               padx=px(10))
+        tk.Button(row, text="Close", command=lambda: self._close("report_window"),
+                  font=self.f["btn"]).pack(side="right")
+        copied = tk.Label(row, text="", font=self.f["small"], fg=COL["ink3"], bg=COL["card"])
+        copied.pack(side="left", padx=px(10))
+        self.report_window = win
+
     def show_help(self):
         from . import version_line
         self._text_window("help_window", f"Help · {APP_TITLE}", (
@@ -862,7 +920,11 @@ class RomConvertView:
                               "Keyboard: Ctrl+O choose a ROM · Ctrl+Enter convert · Esc cancel · F1 help."]),
             ("Compatibility", ["Pokémon HeartGold (French version): partial support (default output crossover-x7).",
                                "Pokémon SoulSilver (French version): experimental, not validated for the game.",
-                               "Any other ROM is refused, without modification."]),
+                               "Other DS games built with the Nintendo SDK: L+R screen swap; automatic swap where "
+                               "recognised (Platinum, Black, Black 2...), experimental battle interface on some.",
+                               "An unrecognised or unsafe ROM is refused, without modification.",
+                               "Report compatibility (left menu): prepares a voluntary report; nothing is sent "
+                               "automatically."]),
             ("Licence and credits", ["GPL-3.0-or-later (1Screen Convert, Rob.nvr).",
                                      "1ScreenHGSS (MIT licence): base of the single-screen conversion.",
                                      "ndspy 4.2.0 (GPL-3.0-or-later): reading and writing DS ROMs.",

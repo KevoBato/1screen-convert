@@ -721,8 +721,11 @@ class GenericFeatures(unittest.TestCase):
 
     def test_auto_families_get_the_battle_line(self):
         from osc.app import romconvert_model as m
+        from osc.universal import swap
         for code in ("CPUF", "CPUE"):
-            self.assertIs(m.generic_features("lr-swap", code), m.FEATURES_LR_AUTO, code)
+            want = m.FEATURES_PLATINUM if swap.GEN4_BAR else m.FEATURES_LR_AUTO
+            self.assertIs(m.generic_features("lr-swap", code), want, code)
+        self.assertLessEqual(len(m.FEATURES_PLATINUM), 3)                  # tient dans la carte a 1366 x 768
         for code in ("IRBF", "IRAO", "IREF", "IRDJ", "IREO"):
             self.assertIs(m.generic_features("lr-swap", code), m.FEATURES_GEN5, code)
 

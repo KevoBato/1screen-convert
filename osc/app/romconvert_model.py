@@ -161,6 +161,13 @@ FEATURES_GEN5 = (("ok", "Battles on top: menus redrawn, move colours, Y for deta
 # (la copie des sauvegardes est deja demandee par la case obligatoire de la carte « Output » : 3 points tiennent
 # dans la carte « Support », capture final01/gui/generique-pret.png)
 GEN5_CODES = ("IRB", "IRA", "IRE", "IRD")
+# Platine (CPU) : barre de combat Gen 4 (osc.universal.gen4_wide, experimentale) verifiee en jeu sur des combats
+# sauvages simples (CLOSURE-02) ; 3 points pour tenir dans la carte « Support » a 1366 x 768 (capture
+# closure02/gui/principale-1366x768.png : 4 points debordaient).
+FEATURES_PLATINUM = (("ok", "Battles on top, moves redrawn, Y for details"),
+                     ("ok", "Bag and party on top in battle; L+R elsewhere"),
+                     ("warn", "Trainer and double battles not tested yet"))
+PLATINUM_CODES = ("CPU",)
 
 
 def generic_features(name: str, game_code: str | None) -> tuple:
@@ -168,6 +175,8 @@ def generic_features(name: str, game_code: str | None) -> tuple:
     from ..universal import swap
     if name == "lr-swap" and (game_code or "")[:3] in GEN5_CODES:
         return FEATURES_GEN5
+    if name == "lr-swap" and (game_code or "")[:3] in PLATINUM_CODES and swap.GEN4_BAR:
+        return FEATURES_PLATINUM
     if name == "lr-swap" and (game_code or "")[:3] in swap.AUTO_FAMILIES:
         return FEATURES_LR_AUTO
     return FEATURES_GENERIC[name]
