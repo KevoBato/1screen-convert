@@ -30,11 +30,12 @@ SLOTS = 32 * REGION_ROWS
 PILLS = ((10, 4), (106, 4), (10, 26), (106, 26))   # coin de chaque pastille, relatif a la barre
 PW, PH = 84, 18
 BOX = (196, 4, 56, 40)                      # boite de la barre Gen 4 (Platine, HG/SS : gen4_bar, gen4_wide)
-# Gen 5 (retour utilisateur 2026-12-02 : « les lettres PP touchent le bord ») : boite elargie (2 px a gauche,
-# 1 px a droite) ; le jeu dessine « PP xx/yy » de x 197 (Noire) ou 198 (Noire 2) a x 249 (ombre comprise),
-# rangees 171-181 : avec la copie limitee a x 197-249 / y 169-183, au moins 2 px de fond avant le contour
-BOX_G5 = (194, 4, 59, 40)
-PP_DST = (197, 169, 53, 15)                 # Gen 5 : rectangle ou sont recopies les « PP xx/yy » du jeu
+# Gen 5 (retour utilisateur 2026-12-02 : « les lettres PP touchent le bord ») : boite elargie (3 px a gauche,
+# 1 px a droite). Dans la fenetre du bas, le jeu dessine « PP xx/yy » de qx + 51 (Noire : jambage du 1er P) ou
+# qx + 53 (Noire 2) a qx + 104 (ombre comprise), rangees qy + 28 .. qy + 38 ; recopie a x 196-249 / y 169-183,
+# rien n'est rogne et il reste au moins 2 px de fond avant le contour, de chaque cote
+BOX_G5 = (193, 4, 60, 40)
+PP_DST = (196, 169, 54, 15)                 # Gen 5 : rectangle ou sont recopies les « PP xx/yy » du jeu
 TAB = (4, 12, 56, 14)                       # languette : x, hauteur au-dessus de la barre, largeur, hauteur
 BADGE = (208, 152)                          # badge 32 x 16 : cases 26-29, rangees 19-20
 PAL_BADGE, PAL_FRAME, PAL_PILL0 = 10, 11, 12
@@ -381,10 +382,10 @@ def blits():
         qx, qy = (k & 1) * 128, (k >> 1) * 48
         # nom centre a qx + 64 dans la fenetre, recentre sur la pastille, rogne a l'interieur du contour
         names.append((qx + 64 - 42 + 3, qy + 10, px0 + 3, Y0 + py0 + 1 - REGION_Y, PW - 6, PH - 2))
-        # « PP xx/yy » occupe qx + 52 (Noire) ou qx + 53 (Noire 2) .. qx + 104, rangees qy + 28 .. qy + 38 : seule
+        # « PP xx/yy » occupe qx + 51 (Noire) ou qx + 53 (Noire 2) .. qx + 104, rangees qy + 28 .. qy + 38 : seule
         # cette zone est recopiee (PP_DST), a 2 px du contour de BOX_G5 de chaque cote
         dx, dy, w, h = PP_DST
-        pps.append((qx + 52, qy + 26, dx, dy - REGION_Y, w, h))
+        pps.append((qx + 51, qy + 26, dx, dy - REGION_Y, w, h))
     return names + pps
 
 
