@@ -1,6 +1,9 @@
 # Changelog
 
-## 2.1.0-rc.3 (candidate, not published)
+## 2.1.0-rc.3 (experimental pre-release)
+
+First published 2.1 build: it also contains the 2.1.0-rc.1 and 2.1.0-rc.2 changes below, which were never
+published on their own.
 
 - Platinum (experimental): battle bar on the top screen in the HGSS style, without transparency. Command menu with
   the game's own prompt and a 2×2 D-pad; move bar with the names redrawn in the ATTAQUE / FUITE lettering
@@ -11,8 +14,11 @@
   **Report compatibility** in the app (prepares a text to copy; nothing is sent).
 - App: Platinum support points; captions no longer overlap at 150 %; the report window fits 1366 × 768 at 125 / 150 %.
 - Unchanged byte for byte: HeartGold, SoulSilver, Black, Black 2, Blaze Black 2 Redux outputs.
+- Limits: Platinum bar checked in wild battles only (trainer, double, switching, fainting not tested); Black /
+  Black 2 triple and rotation battles not validated (code-tested only); romhacks checked to start only; any game
+  or language whose battle data is not confirmed falls back to the plain L+R swap.
 
-## 2.1.0-rc.2 (candidate, not published)
+## 2.1.0-rc.2 (candidate, not published separately)
 
 - Black / White, Black 2 / White 2: battle command menu redrawn on the top screen over the scene; move bar over the
   scene (names and PP from the game's own drawing, pills coloured by move type); hold **Y** for move details in the

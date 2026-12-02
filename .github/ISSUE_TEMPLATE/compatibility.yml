@@ -8,7 +8,7 @@ body:
       value: |
         Thanks for testing! Please **do not attach or link a ROM, a save file, or any file path**.
         Your report stays **UNVERIFIED** until a maintainer reproduces it.
-        Tip: in the app, the Compatibility card has a **Report compatibility** link that prepares this text for you.
+        Tip: in the app, **Report compatibility** (left menu) prepares this text for you; the app sends nothing itself.
   - type: input
     id: family
     attributes:

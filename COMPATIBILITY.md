@@ -1,4 +1,16 @@
-# Compatibility (candidate 2.1.0-rc.3, local branch `integration/multigame-closure-02`)
+# Compatibility (2.1.0-rc.3, experimental pre-release)
+
+## Summary of real levels
+
+| Level | Meaning | Games / cases |
+|---|---|---|
+| **Checked** | played in melonDS 1.1 | HeartGold FR, SoulSilver FR (one screen); Platinum FR battle bar in **wild battles**; Black FR and Black 2 FR battle menu, move bar and details (single battles; double battles on Black 2) |
+| **Code-tested only** | covered by automated tests, never played | Black / Black 2 **triple and rotation battles** (not validated) |
+| **Not tested** | no save to reach it | Platinum trainer and double battles, switching, fainting, losing; fainting and losing in every game |
+| **Starts only** | converted, reached the title, intro or first screen | Renegade Platinum, Platinum Redux, Blaze Black 2 Redux, Sacred Gold, Storm Silver |
+| **Converts only** | file produced, not started | Blaze Black, Moemon Black 2, HeartGold Generations, Diamond FR |
+| **Fallback L+R** | any other DS game built with Nintendo's SDK, or a supported game whose battle data is not confirmed (other languages, modified hacks) | plain screen swap with L+R, nothing redrawn |
+| **Refused** | identified, not supported, nothing written | Moon Black 2 |
 
 What was actually **played and checked in an emulator** (melonDS 1.1, Windows), and what was not. "Converts" means
 the engine produced a file that passed its 16 checks; it does not mean the game was played.

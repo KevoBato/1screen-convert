@@ -6,8 +6,18 @@ Black 2, their romhacks, and any other DS game.
 1Screen Convert takes **your own** DS dump and writes a **new** `.nds` file. Your original file is never modified.
 It comes as a desktop app (Windows and macOS) and a command-line tool (the engine's Python package is `osc`).
 
-> **Status: pre-release candidate `2.1.0-rc.3`** (local, not published yet). Played in emulators, not yet tested by
-> many players. Keep a copy of your saves. What is checked, game by game: [COMPATIBILITY.md](COMPATIBILITY.md).
+> **Status: experimental pre-release `2.1.0-rc.3`.** Played in emulators, not yet tested by many players. Keep a
+> copy of your saves. What is checked, game by game: [COMPATIBILITY.md](COMPATIBILITY.md).
+
+**At a glance** (details and exact scope in [COMPATIBILITY.md](COMPATIBILITY.md)):
+
+| | Status in 2.1.0-rc.3 |
+|---|---|
+| HeartGold FR, SoulSilver FR | One screen; played in melonDS (SoulSilver experimental) |
+| Platinum FR | Battle bar on top: **wild battles checked**; trainer, double battles, switching, fainting **not tested** |
+| Black FR, Black 2 FR | Battle menu, move bar, details: single battles checked (doubles checked on Black 2); **triple and rotation battles not validated** (code-tested only) |
+| Romhacks | Converted; **only checked to start** (title, intro or first screen); battles not played |
+| Any other DS game, or when a game's data is not recognised | **Fallback: plain L+R screen swap**, nothing redrawn |
 
 It builds on [1ScreenHGSS](#credits) by yabi4 (MIT), and adds verified profiles, a GBA-style menu layout, a 2×2
 battle menu, a generic route for any DS ROM, and a GUI.
@@ -98,6 +108,12 @@ paths) to `reports\`. An existing file is never overwritten.
   battle, losing, long play. Other languages and romhacks: the move details and type colours turn on only when the
   game's battle data is found; otherwise the move bar keeps the game's badge colours. If a game is not recognised
   at all, you simply get plain L+R. The C-Gear stays on the bottom screen (L+R).
+- Platinum battle bar (experimental): checked on French Platinum in wild battles only. Trainer battles, double
+  battles, switching Pokémon, fainting and losing were not reached. Bag, party and target pages use the full-screen
+  swap. A move name the bar does not recognise keeps the game's own pixels. `OSC_GEN4_BAR=0` turns the bar off.
+- HeartGold / SoulSilver have no move bar: their one-screen code already fills the fast memory it would need.
+- Romhacks (Renegade Platinum, Platinum Redux, Blaze Black 2 Redux, Sacred Gold, Storm Silver…): converted and
+  checked to start only; no battle was played. Moon Black 2 is refused.
 - Level 2 may fail on romhacks that rewrote the menu or battle code; the app then offers level 3.
 - Tested on melonDS 1.1 (and DeSmuME 0.9.13 for HeartGold FR) under Windows. Not tested on real hardware or
   flashcarts.
@@ -106,6 +122,12 @@ paths) to `reports\`. An existing file is never overwritten.
 - SoulSilver FR: experimental, no human playtest yet.
 - macOS launcher prepared but never run on a Mac.
 - Engine messages, code comments and the detailed docs (`docs/fr/`) are in French; the app is in English.
+
+## Report your game
+
+In the app, **Report compatibility** (left menu) prepares a short text from public facts only (game family,
+4-character game id, converter version, operating system). Copy it into the *Compatibility report* issue form of
+this repository. The app sends nothing itself. Never attach a ROM, a save or a file path.
 
 ## Security
 
