@@ -49,3 +49,4 @@
 __pycache__/
 *.pyc
 .venv/
+/portable/donnees-locales/
