@@ -226,10 +226,41 @@ def _remap(entry):
     return pal << 12 | t
 
 
+def key_rect():
+    """Touche de la languette (x, y, largeur, hauteur), placee comme sur la barre de Noire (attack_bar.roles)."""
+    tx, th, _tw, _tht = ab.TAB
+    return tx + 7, ab.Y0 - th + 3, 10, 9
+
+
+# « L » de la touche : jambage de 5 px et pied de 4 px, centre dans l'interieur de la touche (8 x 7)
+L_GLYPH = ((3, 2), (3, 3), (3, 4), (3, 5), (3, 6), (4, 6), (5, 6), (6, 6))
+
+
+def tab_pixels():
+    """Languette « L Info » au-dessus de la barre, a gauche (meme forme que celle de Noire), touche L : details
+    tant que L est maintenue (retour utilisateur 2026-12-02 : « la languette L pour la description, visible, et
+    qu'elle fonctionne avec la touche L »). Touche sombre a liseré clair, lettre blanche (theme HGSS)."""
+    px = {p: v for p, v in ab.roles().items() if p[1] < ab.Y0}
+    kx, ky, kw, kh = key_rect()
+    key = ab.rounded(kx, ky, kw, kh, 1)
+    for p in key:
+        px[p] = (-1, ab.I_DARK)
+    for p in ab.edge(key):
+        px[p] = (-1, ab.I_LIGHT)
+    for dx, dy in L_GLYPH:
+        px[(kx + dx, ky + dy)] = (-1, ab.I_WHITE)
+    return px
+
+
 def moves_art():
-    """Art de la barre des attaques Gen 5 SANS la languette (pas de details sur Platine pour l'instant)."""
+    """Art de la barre des attaques : barre de Noire (y >= Y0) + languette « L Info » (tab_pixels)."""
     px = {p: v for p, v in ab.roles().items() if p[1] >= ab.Y0}
+    px.update(tab_pixels())
     return _art(px, set(ab.badge_slots()))
+
+
+# fenetre 0 sur la page des attaques : la languette (sprites et BG1 masques dessous, comme sous la barre)
+TAB_WINDOW = ((ab.TAB[0] << 8 | ab.TAB[0] + ab.TAB[2]), ((ab.Y0 - ab.TAB[1]) << 8 | ab.Y0))
 
 
 def _art(px, badge):

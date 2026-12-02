@@ -16,11 +16,14 @@ modele gen4_bar) est repris tel quel, avec trois differences propres a HG/SS :
   est affichee, le bit 15 de POWCNT1 est remis (moteur A, la scene, en haut) a la VBlank ET juste apres
   OneScreen_Frame (le `bl` de la boucle principale vise une enveloppe qui appelle OneScreen_Frame intact). Toute
   autre page (commandes x7, cibles, sac, equipe) : rien n'est touche, 1ScreenHGSS decide comme avant.
-* touches : Y (details) est lue dans les touches maintenues du jeu (champ `pad_held` de la configuration de la
-  charge utile) ; la croix n'a rien a traduire (la page des attaques est deja une grille 2 x 2 + ANNULER).
+* touches : comme Platine, le `bl` de la mise a jour des touches du jeu (meme signature, gSystem +0x44 / +0x48 /
+  +0x4C) vise l'accroche `key_hook` : L (details) y est relevee avant l'ajustement « L = A » des options, et retiree
+  au jeu sur la page des attaques ; la croix n'a rien a traduire (la page des attaques est deja une grille 2 x 2 +
+  ANNULER). L+R (echange) reste lu dans KEYINPUT.
 
 Le crochet amont n'est pas modifie (son amont l'interdit) : seuls changent un mot d'OS_IrqHandler, le `bl` de la
-boucle principale, le litteral du haut de l'arene et la liste d'autochargement (une entree de plus).
+boucle principale, le `bl` de la mise a jour des touches, le litteral du haut de l'arene et la liste
+d'autochargement (une entree de plus).
 """
 from __future__ import annotations
 
@@ -61,6 +64,8 @@ class Sites:
     hi_literal: int                          # decalage du litteral du haut de l'arene principale
     list_off: int
     list_end: int
+    key_site: int = -1                       # decalage du `bl` de la mise a jour des touches (gen4_wide.find_key_site)
+    key_orig: int = 0                        # sa cible d'origine (Thumb | 1)
 
 
 def thumb_bl(site: int, target: int) -> bytes:
@@ -108,7 +113,10 @@ def find_sites(header: bytes, arm9: bytes, overlays: dict) -> Sites:
     hi = [i for i in hits if not any(struct.unpack_from("<I", arm9, j)[0] == top for j in range(max(0, i - 8), i, 4))]
     if len(hi) != 1:
         raise BarError("BAR_SITE", f"haut de l'arene principale : {len(hi)} candidat(s)")
-    return Sites(img, config, lay.irq_addr, lay.irq_offset, hi[0], lo, le)
+    key = gw.find_key_site(arm9, ARM9)
+    if key is None or key[0] >= lo:
+        raise BarError("BAR_SITE", "mise a jour des touches : signature absente ou ambigue")
+    return Sites(img, config, lay.irq_addr, lay.irq_offset, hi[0], lo, le, key[0], key[1])
 
 
 # --------------------------------------------------------------------------------------- programme
@@ -173,10 +181,6 @@ no_vcount:
         eorne r2, r2, #1
         strne r2, [r1, #4]
 manual_done:
-        ldr r0, ={config["pad_held"]:#x}
-        ldr r0, [r0]
-        ldr r1, =G_KEYS
-        str r0, [r1]
         mov r7, #0
         ldr r0, ={config["app_callback"]:#x}
         ldr r0, [r0]
@@ -309,6 +313,7 @@ class Plan:
     entry: int
     frame_entry: int
     spec: gw.Gen4Spec
+    key_hook: int = 0
 
 
 def _assemble(sites: Sites, base: int, rom):
@@ -327,7 +332,8 @@ def _assemble(sites: Sites, base: int, rom):
     ddata = (lay.end + 31) & ~31
     dblob, dlay = gw.build_details(rom, ddata, gd.HEARTGOLD)
     gw._DLAYOUT_CACHE[(ddata, len(dblob))] = dlay
-    spec = gw.Gen4Spec(data, blob, 12, FAMILY, ddata=ddata, dblob=dblob, dhost=12)
+    spec = gw.Gen4Spec(data, blob, 12, FAMILY, key_site=sites.key_site, key_orig=sites.key_orig, ddata=ddata,
+                       dblob=dblob, dhost=12)
     src = gw.source(sites.irq_addr, types.SimpleNamespace(ids=(12,), table=0, entries=0), spec, entry=entry(sites.irq_addr, sites.config), rec_key=rec_key(lay.work))
     prog, syms = armasm.assemble_symbols(src, base)
     if len(prog) > prog_room:
@@ -347,12 +353,13 @@ def plan(header: bytes, arm9: bytes, overlays: dict, rom) -> tuple[Sites, Plan]:
     image, syms, spec = _assemble(sites, base, rom)
     if base + len(image) > ARENA_HI:
         raise BarError("BAR_SIZE", "zone trop longue")
-    return sites, Plan(base, ARENA_HI, image, syms["entry"], syms["frame_entry"], spec)
+    return sites, Plan(base, ARENA_HI, image, syms["entry"], syms["frame_entry"], spec, syms["key_hook"])
 
 
 def patch_arm9(arm9: bytes, sites: Sites, p: Plan) -> bytes:
     """ARM9 avec : image ajoutee avant la liste + une entree d'autochargement, haut de l'arene abaisse, `bl` de la
-    boucle principale -> enveloppe, premiere instruction d'OS_IrqHandler -> entree."""
+    boucle principale -> enveloppe, `bl` de la mise a jour des touches -> key_hook, premiere instruction
+    d'OS_IrqHandler -> entree."""
     out = bytearray(arm9)
     lo = sites.list_off
     img = p.image + bytes(-len(p.image) % 4)
@@ -360,6 +367,7 @@ def patch_arm9(arm9: bytes, sites: Sites, p: Plan) -> bytes:
     struct.pack_into("<II", new, AUTOLOAD_LIST, ARM9 + lo + len(img), ARM9 + len(new))
     struct.pack_into("<I", new, sites.hi_literal, p.base)
     new[MAIN_LOOP_SITE - ARM9:MAIN_LOOP_SITE - ARM9 + 4] = thumb_blx(MAIN_LOOP_SITE, p.frame_entry)
+    new[sites.key_site:sites.key_site + 4] = thumb_blx(ARM9 + sites.key_site, p.key_hook)
     if sites.irq_off >= lo:
         raise BarError("BAR_SITE", "gestionnaire d'interruptions dans une image d'autochargement non prevue")
     struct.pack_into("<I", new, sites.irq_off, swap.branch(sites.irq_addr, p.entry))
