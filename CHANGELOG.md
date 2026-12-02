@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased (local candidate `integration/multigame-closure-02`, not published, version string unchanged)
+
+- Platinum (experimental): battle bar on the top screen in the HGSS style, without transparency. Command menu with
+  the game's own prompt and a 2×2 D-pad; move bar with the names redrawn in the ATTAQUE / FUITE lettering
+  (recognised from their pixels with your ROM's own font and texts), type colours, PP, empty slots and CANCEL;
+  hold **Y** for move details (power, accuracy, category, description in the game's font). Bag, party and target
+  pages keep the full-screen swap. `OSC_GEN4_BAR=0` turns it off. Renegade Platinum and Platinum Redux get it too.
+- Compatibility reports: `compat/COMPATIBILITY-DB.json` (internal results, community list), an issue form, and
+  **Report compatibility** in the app (prepares a text to copy; nothing is sent).
+- App: Platinum support points; captions no longer overlap at 150 %; the report window fits 1366 × 768 at 125 / 150 %.
+- Unchanged byte for byte: HeartGold, SoulSilver, Black, Black 2, Blaze Black 2 Redux outputs.
+
 ## 2.1.0-rc.2 (candidate, not published)
 
 - Black / White, Black 2 / White 2: battle command menu redrawn on the top screen over the scene; move bar over the

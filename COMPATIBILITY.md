@@ -1,43 +1,57 @@
-# Compatibility (candidate 2.1.0-rc.2)
+# Compatibility (candidate after 2.1.0-rc.2, local branch `integration/multigame-closure-02`)
 
 What was actually **played and checked in an emulator** (melonDS 1.1, Windows), and what was not. "Converts" means
 the engine produced a file that passed its 16 checks; it does not mean the game was played.
 
 Legend: **Checked** = played in melonDS · **Converts / starts** = converted and reached the title or first screen
-only · **earlier versions** = checked before this candidate, outputs unchanged byte for byte · **Not tested** = no save or no file to test with · **—** = not applicable.
+only · **earlier versions** = checked before this candidate, outputs unchanged byte for byte · **Not tested** = no save
+or no file to test with · **—** = not applicable.
+
+The same results are kept in machine-readable form in `compat/COMPATIBILITY-DB.json` (schema
+`compat/compatibility-db.schema.json`).
 
 ## Official games
 
 | Feature | HeartGold FR | SoulSilver FR | Platinum FR | Black FR | Black 2 FR |
 |---|---|---|---|---|---|
-| Conversion route | verified profile (x7) | verified profile (experimental) | `lr-swap` + auto | `lr-swap` + Gen 5 | `lr-swap` + Gen 5 |
-| Exploration, menus on top | Checked (earlier versions) | Checked (earlier versions) | Checked (already on top) | Checked (X menu, save screen, bag, party) | Checked (X menu, bag, party); save screen: same rule, not captured |
-| Single battles | Checked (2×2 menu, earlier versions) | Checked (earlier versions) | Checked (screens swap by themselves) | Checked (menu + move bar + Y details) | Checked (menu + move bar + Y details) |
+| Conversion route | verified profile (x7) | verified profile (experimental) | `lr-swap` + Gen 4 battle bar (experimental) | `lr-swap` + Gen 5 | `lr-swap` + Gen 5 |
+| Exploration, menus on top | Checked (earlier versions) | Checked (earlier versions) | Checked (already on top) | Checked (X menu, save screen, bag, party) | Checked (X menu, bag, party) |
+| Single battles | Checked (2×2 menu, earlier versions) | Checked (earlier versions) | Checked: command bar, 2×2 D-pad, move bar (names redrawn, type colours, PP), empty slot / CANCEL, **Y** details, bag and party full screen, flee, victory | Checked (menu + move bar + Y details) | Checked (menu + move bar + Y details) |
+| Trainer battles | Checked (earlier versions) | Checked (earlier versions) | Not tested (not reached with the saves at hand) | Checked | Checked |
 | Double battles | Not tested | Not tested | Not tested | Not tested in game (same code as Black 2) | Checked (both Pokémon, target page, cancel, victory) |
-| Triple battles | — | — | — | Not tested | Not tested |
-| Rotation battles | — | — | — | Not tested | Not tested |
-| Switching Pokémon in battle | Checked (earlier versions) | Checked (earlier versions) | Not tested | Not tested | Checked |
+| Triple battles | — | — | — | Code-tested only | Code-tested only |
+| Rotation battles | — | — | — | Code-tested only | Code-tested only |
+| Switching Pokémon in battle | Checked (earlier versions) | Checked (earlier versions) | Not tested (one Pokémon in the save) | Not tested | Checked |
 | Your Pokémon fainting, losing | Not tested | Not tested | Not tested | Not tested | Not tested |
 | Name keyboards on top | Not re-checked | Not re-checked | Checked | Not tested | Not tested |
 
-White and White 2 share the code of Black and Black 2 (same signatures) but were never run.
-Other languages: no file was available. The engine finds its places by code signatures; the move details and type
-colours turn on only if the game's battle data is confirmed in the code (otherwise the bar keeps the game's badge
-colours). Blaze Black 2 Redux (an English Black 2 romhack) confirmed this lookup.
+Platinum battle bar: the bottom screen draws move names as sprites; the bar recognises each name from its pixels
+(with your ROM's own font and texts, read when converting) and redraws it in the same lettering as ATTAQUE / FUITE.
+An unrecognised name keeps the game's own pixels. Set `OSC_GEN4_BAR=0` before converting to keep the plain screen
+swap. HeartGold / SoulSilver do not get this bar: their single-screen code already fills the free fast memory (ITCM).
+
+White and White 2 share the code of Black and Black 2 (same signatures) but were never run. Other languages: the
+engine finds its places by code signatures; extras turn on only when the game's data is confirmed, otherwise the
+plain swap stays.
 
 ## Romhacks (files provided by the project owner)
 
 | Romhack | Base | Route | Converts | Starts | Played |
 |---|---|---|---|---|---|
+| Renegade Platinum | Platinum (US) | `lr-swap` + Gen 4 bar | Yes | Yes (field demo) | Not tested (no save) |
+| Platinum Redux 2.9.7 | Platinum (US) | `lr-swap` + Gen 4 bar | Yes | Yes (intro) | Not tested (no save) |
 | Blaze Black 2 Redux 1.4.1 | Black 2 (US) | `lr-swap` + Gen 5 | Yes | Yes (title, new game) | Not tested (no save) |
-| Renegade Platinum | Platinum (US) | `lr-swap` + auto | Yes | Yes (title, intro) | Not tested (no save) |
+| Blaze Black | Black (US) | `lr-swap` + Gen 5 | Yes | Not tested | Not tested |
+| Moemon Black 2 | Black 2 (US) | `lr-swap` + Gen 5 | Yes | Not tested | Not tested |
+| Moon Black 2 4.2.3 | Black 2 (US) | — | **Refused** (identified, not supported; nothing written) | — | — |
 | Sacred Gold | HeartGold (US) | `1screenhgss-generic` | Yes | Yes (title, intro) | Not tested (no save) |
 | Storm Silver 1.05 | SoulSilver (US) | `1screenhgss-generic` | Yes | Yes (title, intro) | Not tested (no save) |
-
-Not available on the test machine, so not tested: Blaze Black, Platinum Redux, Moon Black 2, Moemon Black 2,
-Diamond / Pearl, HeartGold Generations.
+| HeartGold Generations 2.0 | HeartGold (US) | `1screenhgss-generic` | Yes | Not tested | Not tested |
+| Diamond FR (official) | Diamond | `lr-swap` (L+R only) | Yes | Not tested | Not tested |
 
 ## Report your game
 
-A future community table may collect voluntary reports (game, version, route, what you played). Nothing is ever
-sent automatically: the app has no network access and no telemetry.
+Use **Report compatibility** in the app's left menu: it prepares a short report from public facts only (game
+family, 4-character title id, converter version, operating system). Copy it into the public form
+(*Compatibility report* issue template). Nothing is sent by the app, which has no network access and no telemetry.
+Never attach a ROM, a save or a file path. Reports stay **UNVERIFIED** until a maintainer reproduces them.
