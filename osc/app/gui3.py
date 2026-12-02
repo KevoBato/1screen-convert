@@ -26,6 +26,7 @@ from .presenter import abreger_milieu
 from .romconvert_model import APP_TITLE, GROUPS, build
 
 POLL_MS = 100
+MIN_W, MIN_H = 1180, 700        # surface logique minimale de la maquette (px a 100 %)
 COL = {
     "bg": "#eef2f7", "card": "#ffffff", "line": "#e3e8ef", "sunk": "#f5f7fa", "ink1": "#1f232b", "ink2": "#4a5261",
     "ink3": "#5e6675", "side": "#1f232b", "side_hover": "#2b303a", "side_ink": "#c9ced8", "side_ink3": "#aab1bd",
@@ -63,8 +64,9 @@ class RomConvertView:
         self._after = None
         self._keys = {}
         self.help_window = self.notes_window = self.report_window = None
-        self.scale = max(1.0, root.winfo_fpixels("1i") / 96.0)
         work_w, work_h = _work_area(root)
+        self.dpi_scale = max(1.0, root.winfo_fpixels("1i") / 96.0)
+        self.scale = fit_scale(self.dpi_scale, work_w, work_h)     # 1366x768 a 150 % : la maquette tient a ~100 %
         w = min(int(1440 * self.scale), work_w - int(16 * self.scale))
         h = min(int(920 * self.scale), work_h - int(40 * self.scale))
         self.compact = h / self.scale < 860
@@ -265,12 +267,12 @@ class RomConvertView:
 
         # contenu
         main = tk.Frame(root, bg=COL["bg"])
-        main.grid(row=0, column=1, sticky="nsew", padx=px(32), pady=(px(24 if not self.compact else 16), 0))
+        main.grid(row=0, column=1, sticky="nsew", padx=px(32), pady=(px(24 if not self.compact else 12), 0))
         main.grid_columnconfigure(0, weight=1)
         main.grid_rowconfigure(1, weight=1)
 
         top = tk.Frame(main, bg=COL["bg"])
-        top.grid(row=0, column=0, sticky="ew", pady=(0, px(18 if not self.compact else 12)))
+        top.grid(row=0, column=0, sticky="ew", pady=(0, px(18 if not self.compact else 6)))
         top.grid_columnconfigure(0, weight=1)
         self.h1 = self._label(top, font="h1", bg="bg")
         self.h1.grid(row=0, column=0, sticky="w")
@@ -283,8 +285,7 @@ class RomConvertView:
         self.b_primary = self._button(actions, self._on_primary, kind="pri")
         self.b_primary.grid(row=0, column=1)
 
-        grid = tk.Frame(main, bg=COL["bg"])
-        grid.grid(row=1, column=0, sticky="nsew")
+        grid = self._scroll_zone(main)
         grid.grid_columnconfigure(0, minsize=px(296))
         grid.grid_columnconfigure(1, weight=1)
         grid.grid_columnconfigure(2, minsize=px(296))
@@ -305,6 +306,48 @@ class RomConvertView:
         self.st_rest.grid(row=0, column=1, sticky="w")
         self._label(bar, text="Pre-release · not affiliated with Nintendo", font="small", fg="ink3").grid(row=0, column=2, sticky="e",
                                                                                           padx=px(32))
+
+    def _scroll_zone(self, main):
+        """Cadre des trois cartes dans une vue defilante : barre et molette seulement si le contenu depasse."""
+        tk = self.tk
+        zone = tk.Frame(main, bg=COL["bg"])
+        zone.grid(row=1, column=0, sticky="nsew")
+        zone.grid_columnconfigure(0, weight=1)
+        zone.grid_rowconfigure(0, weight=1)
+        view = tk.Canvas(zone, bg=COL["bg"], highlightthickness=0, bd=0)
+        view.grid(row=0, column=0, sticky="nsew")
+        bar = tk.Scrollbar(zone, orient="vertical", command=view.yview)
+        view.configure(yscrollcommand=bar.set)
+        grid = tk.Frame(view, bg=COL["bg"])
+        win = view.create_window(0, 0, window=grid, anchor="nw")
+        self.cards_view, self.cards_bar, self.cards_overflow = view, bar, False
+
+        def layout(_e=None):
+            vw, vh = view.winfo_width(), view.winfo_height()
+            if vw < 4 or vh < 4:
+                return
+            need = max([grid.winfo_reqheight()] + [c.winfo_reqheight() for c in grid.winfo_children()
+                                                   if c.winfo_class() == "Canvas"])
+            over = need > vh + 1
+            view.itemconfigure(win, width=vw, height=max(vh, need))
+            view.configure(scrollregion=(0, 0, vw, max(vh, need)))
+            if over != self.cards_overflow:
+                self.cards_overflow = over
+                if over:
+                    bar.grid(row=0, column=1, sticky="ns", padx=(self.px(4), 0))
+                else:
+                    bar.grid_remove()
+                    view.yview_moveto(0)
+
+        def wheel(e):                                   # molette sur la zone des cartes seulement
+            if self.cards_overflow and str(e.widget).startswith(str(zone)):
+                view.yview_scroll(-1 if e.delta > 0 else 1, "units")
+
+        view.bind("<Configure>", layout)
+        grid.bind("<Configure>", layout)
+        self.root.bind_all("<MouseWheel>", wheel, add="+")
+        self._cards_layout = layout
+        return grid
 
     def _logo(self):
         try:
@@ -366,8 +409,9 @@ class RomConvertView:
         self.compat_badge = self._badge(head)
         self.compat_badge.grid(row=0, column=2, sticky="e")
 
-        self.verdict = tk.Canvas(body, bg=COL["card"], highlightthickness=0, width=px(240), height=px(68 if not self.compact else 54))
-        self.verdict.grid(row=1, column=0, sticky="ew", pady=(0, px(14)))
+        self.verdict = tk.Canvas(body, bg=COL["card"], highlightthickness=0, width=px(240), height=px(68 if not self.compact else 50))
+        gap = 8 if self.compact else 14                     # petit ecran : interlignes resserres
+        self.verdict.grid(row=1, column=0, sticky="ew", pady=(0, px(gap)))
         self.verdict.bind("<Configure>", lambda e: self._draw_verdict(force=True))
         self.verdict._key = None
 
@@ -375,11 +419,11 @@ class RomConvertView:
         game.grid(row=2, column=0, sticky="ew")
         game.grid_columnconfigure(1, weight=1)
         self.cart = tk.Canvas(game, width=px(46), height=px(46), bg=COL["card"], highlightthickness=0)
-        self.cart.grid(row=0, column=0, rowspan=2, padx=(0, px(12)), pady=(0, px(12)))
+        self.cart.grid(row=0, column=0, rowspan=2, padx=(0, px(12)), pady=(0, px(8 if self.compact else 12)))
         self.game_name = self._label(game, font="body_b", wraplength=px(200))
         self.game_name.grid(row=0, column=1, sticky="sw")
         self.game_sub = self._label(game, font="small", fg="ink3")
-        self.game_sub.grid(row=1, column=1, sticky="nw", pady=(0, px(12)))
+        self.game_sub.grid(row=1, column=1, sticky="nw", pady=(0, px(8 if self.compact else 12)))
 
         self.kv = tk.Frame(body, bg=COL["card"])
         self.kv.grid(row=3, column=0, sticky="ew")
@@ -387,7 +431,7 @@ class RomConvertView:
         self.kv_rows = []
 
         sup = tk.Frame(body, bg=COL["card"])
-        sup.grid(row=4, column=0, sticky="ew", pady=(px(14), 0))
+        sup.grid(row=4, column=0, sticky="ew", pady=(px(gap), 0))
         sup.grid_columnconfigure(0, weight=1)
         self.sup_head = tk.Frame(sup, bg=COL["card"])
         self.sup_head.grid(row=0, column=0, sticky="ew", pady=(0, px(6)))
@@ -401,7 +445,7 @@ class RomConvertView:
         self.feat.grid_columnconfigure(1, weight=1)
         self.feat_rows = []
         self.notes_link = self._link(sup, "Full test notes", self.show_notes)
-        self.notes_link.grid(row=2, column=0, sticky="w", pady=(px(6), 0))
+        self.notes_link.grid(row=2, column=0, sticky="w", pady=(px(2 if self.compact else 6), 0))
 
     def _link(self, parent, text, command, bg="card"):
         lab = self.tk.Label(parent, text=text, font=self.f["small_b"], fg=COL["cyan_ink"], bg=COL[bg], cursor="hand2",
@@ -484,7 +528,7 @@ class RomConvertView:
     def _build_checks(self, main):
         tk, px = self.tk, self.px
         cv, body = self._card(main, fit=True, pad=20 if not self.compact else 14)
-        cv.grid(row=2, column=0, sticky="ew", pady=(px(16 if not self.compact else 12), px(16 if not self.compact else 10)))
+        cv.grid(row=2, column=0, sticky="ew", pady=(px(16 if not self.compact else 8), px(16 if not self.compact else 10)))
         body.grid_columnconfigure(1, weight=1)
         hero = tk.Frame(body, bg=COL["card"])
         hero.grid(row=0, column=0, rowspan=2, sticky="w", padx=(0, px(28)))
@@ -519,6 +563,8 @@ class RomConvertView:
 
     # ------------------------------------------------------------------ dessins
     def _draw_verdict(self, force=False):
+        if getattr(self, "model", None) is None:      # <Configure> avant le premier refresh (zone defilante)
+            return
         cv, m = self.verdict, self.model
         key = (m.verdict, cv.winfo_width())
         if key == cv._key and not force:
@@ -585,6 +631,8 @@ class RomConvertView:
             menu(112, 80, 36, 17, 4, 5)
 
     def _draw_stage(self, force=False):
+        if getattr(self, "model", None) is None:      # <Configure> avant le premier refresh (zone defilante)
+            return
         cv, m = self.stage, self.model
         w, h = cv.winfo_width(), cv.winfo_height()
         key = (m.screen, m.arrow_label, round(m.arrow_progress, 3), m.drop_title, w, h)
@@ -660,6 +708,8 @@ class RomConvertView:
                            justify="center", anchor="n")
 
     def _draw_pills(self, force=False):
+        if getattr(self, "model", None) is None:      # <Configure> avant le premier refresh (zone defilante)
+            return
         cv, m = self.pills, self.model
         w, h = cv.winfo_width(), cv.winfo_height()
         key = (tuple(k.state for k in m.checks), w, h)
@@ -840,7 +890,8 @@ class RomConvertView:
         win = tk.Toplevel(self.root, bg=COL["card"])
         win.title(title)
         win.transient(self.root)
-        win.geometry(f"{px(620)}x{px(560)}")
+        work_w, work_h = _work_area(self.root)
+        win.geometry(f"{min(px(620), work_w - px(20))}x{min(px(560), work_h - px(70))}")
         win.protocol("WM_DELETE_WINDOW", lambda: self._close(attr))
         txt = tk.Text(win, wrap="word", font=self.f["small"], fg=COL["ink1"], bg=COL["card"], bd=0,
                       padx=px(20), pady=px(16), highlightthickness=0)
@@ -999,6 +1050,9 @@ class RomConvertView:
         self._draw_pills()
         self.st_bold.configure(text=m.status_bold)
         self.st_rest.configure(text="· " + m.status_rest if m.status_rest else "")
+        if self._keys.get("cards") != self._keys.get("rows"):   # contenu des cartes change : remesurer la zone
+            self._keys["cards"] = self._keys.get("rows")
+            self.root.after_idle(self._cards_layout)
 
     def _fill_rows(self, m):
         tk, px = self.tk, self.px
@@ -1012,7 +1066,8 @@ class RomConvertView:
         for r, (k, v) in enumerate(rows):
             tk.Frame(self.kv, bg=COL["line"], height=1).grid(row=2 * r, column=0, columnspan=2, sticky="ew")
             self._label(self.kv, text=k, font="small", fg="ink3").grid(row=2 * r + 1, column=0, sticky="w",
-                                                                      pady=px(8), padx=(0, px(10)))
+                                                                      pady=px(5 if self.compact else 8),
+                                                                      padx=(0, px(10)))
             self._label(self.kv, text=v, font="small", wraplength=px(170), justify="right").grid(
                 row=2 * r + 1, column=1, sticky="e")
         tk.Frame(self.kv, bg=COL["line"], height=1).grid(row=2 * len(rows), column=0, columnspan=2, sticky="ew")
@@ -1059,6 +1114,13 @@ def can_open_paths() -> bool:
 
 def open_path(target) -> None:
     os.startfile(str(target))                  # noqa: S606 - dossier ou rapport produit par l'application
+
+
+def fit_scale(dpi_scale: float, work_w: int, work_h: int) -> float:
+    """Echelle de l'interface : celle de Windows, reduite si la maquette (MIN_W x MIN_H) ne tient pas dans la zone
+    utile, jamais sous 100 % (1366x768 a 150 % : ~1,0 ; 1920x1080 a 150 % : ~1,43)."""
+    fit = min((work_w - 16) / MIN_W, (work_h - 40) / MIN_H)
+    return max(1.0, min(dpi_scale, fit))
 
 
 def _work_area(root):
