@@ -27,7 +27,7 @@ def choose(m, actor, cursor_row=31):
 class TripleRotation(unittest.TestCase):
     def check_actor(self, m, blob, badges, actor, sel=1):
         ids = TEAM[actor]
-        m.key(wide_d.KEY_Y)
+        m.key(wide_d.KEY_DETAILS)
         m.irq()
         self.assertEqual(panel(m), model_panel(blob, ids[sel], sel, badges, free_index(badges[sel])), hex(actor))
         bitmap = bitmap_of(m)
@@ -56,7 +56,7 @@ class TripleRotation(unittest.TestCase):
         for bad in (0, 0x01FF8000, 0x02400000, 0x0225B001, 0x0E000000):
             m, blob, badges = details_machine(sel=1)
             m.mem.write(Z + 8, bad, 4)
-            m.key(wide_d.KEY_Y)
+            m.key(wide_d.KEY_DETAILS)
             m.irq()
             self.assertEqual(set(panel_map(m)), {0}, hex(bad))                                  # pas de panneau
             self.assertEqual(bar_palettes(m), attack_bar.render(bitmap_of(m), badges, 1)[1], hex(bad))

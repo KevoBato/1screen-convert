@@ -607,12 +607,12 @@ class Details(unittest.TestCase):
         self.assertEqual(d.number(150, 255), [d.digits[1], d.digits[5], d.digits[0]])
         self.assertIn(details.NEWLINE, d.desc(57))
 
-    def test_y_shows_the_details_of_the_chosen_move(self):
+    def test_l_shows_the_details_of_the_chosen_move(self):
         m, blob, badges = details_machine(sel=1)
         m.irq()
-        self.assertEqual(set(panel_map(m)), {0})                               # sans Y : rien
-        cpu = m.key(wide_d.KEY_Y | 0x01)
-        self.assertEqual(cpu.r[1], 0x01)                                        # Y retiree au jeu
+        self.assertEqual(set(panel_map(m)), {0})                               # sans L : rien
+        cpu = m.key(wide_d.KEY_DETAILS | 0x01)
+        self.assertEqual(cpu.r[1], 0x01)                                        # L retiree au jeu
         m.irq()
         _, slots, _ = attack_bar.panel_art()
         self.assertEqual(panel_map(m), [(e & 0xF000) | (wide_d.PANEL_TILE0 + s) for s, e in enumerate(slots)])
@@ -633,7 +633,7 @@ class Details(unittest.TestCase):
         for ids in ((5, 10, 20, 100), (0x3, 0x7, 0x0B, 0x13), (1, 17, 18, 15), (33, 50, 67, 84), (298, 299, 7, 8)):
             for sel in range(4):
                 m, blob, badges = details_machine(sel=sel, ids=ids, seed=3)
-                m.key(wide_d.KEY_Y)
+                m.key(wide_d.KEY_DETAILS)
                 m.irq()
                 self.assertEqual(panel(m), model_panel(blob, ids[sel], sel, badges,
                                                                      free_index(badges[sel])), (ids, sel))
@@ -669,7 +669,7 @@ class Details(unittest.TestCase):
             for k, i in enumerate(ids):
                 m.mem.write(actor + 0x104 + 14 * k, i, 2)
             m.mem.write(Z + 8, actor, 4)
-            m.key(wide_d.KEY_Y)
+            m.key(wide_d.KEY_DETAILS)
             m.irq()
             self.assertEqual(panel(m), model_panel(blob, ids[1], 1, badges, free_index(badges[1])), hex(actor))
             bitmap = bytes(m.mem.read(0x06218000 + 0x280 * 32 + i, 1) for i in range(384 * 32))
@@ -693,7 +693,7 @@ class Details(unittest.TestCase):
     def test_client_that_does_not_point_back_is_refused(self):
         m, _, _ = details_machine()
         m.mem.write(Z, P + 4, 4)                                               # [Z] != conteneur
-        m.key(wide_d.KEY_Y)
+        m.key(wide_d.KEY_DETAILS)
         m.irq()
         self.assertEqual(set(panel_map(m)), {0})
 
@@ -736,13 +736,71 @@ class Details(unittest.TestCase):
                 m.mem.write(M + 0x350, 0, 4)
             else:
                 m.mem.write(BPP + 0x104 + 14, 999, 2)
-            m.key(wide_d.KEY_Y)
+            m.key(wide_d.KEY_DETAILS)
             m.irq()
             self.assertEqual(set(panel_map(m)), {0}, broken)
 
-    def test_y_is_left_to_the_game_outside_the_move_page(self):
+    def test_l_is_left_to_the_game_outside_the_move_page(self):
         m = Machine()
+        self.assertEqual(wide_d.KEY_DETAILS, wide_d.KEY_L)
+        self.assertEqual(m.key(wide_d.KEY_L).r[1], wide_d.KEY_L)
         self.assertEqual(m.key(wide_d.KEY_Y).r[1], wide_d.KEY_Y)
+
+
+class LKey(unittest.TestCase):
+    """Demande utilisateur 2026-12-02 : languette « L » visible, details avec la touche L (et plus Y)."""
+
+    def test_y_goes_to_the_game_on_the_move_page_and_shows_nothing(self):
+        m, _, _ = details_machine(sel=1)
+        m.irq()
+        cpu = m.key(wide_d.KEY_Y | 0x01)
+        self.assertEqual(cpu.r[1], wide_d.KEY_Y | 0x01)                          # Y rendue au jeu
+        m.irq()
+        self.assertEqual(set(panel_map(m)), {0})
+
+    def test_only_l_is_masked_on_the_move_page(self):
+        m, _, _ = details_machine(sel=1)
+        m.irq()
+        for keys in (wide_d.KEY_L, wide_d.KEY_L | wide_d.KEY_R, wide_d.KEY_L | 0x0F):
+            self.assertEqual(m.key(keys).r[1], keys & ~wide_d.KEY_L, hex(keys))
+
+    def test_l_with_r_shows_no_panel(self):
+        m, _, _ = details_machine(sel=1)
+        m.irq()
+        m.key(wide_d.KEY_L | wide_d.KEY_R)
+        m.irq()
+        self.assertEqual(set(panel_map(m)), {0})                               # L+R : echange, pas de panneau
+
+    def test_l_then_r_swaps_screens_and_releasing_l_hides_the_panel(self):
+        m, _, _ = details_machine(sel=1)
+        m.irq()
+        m.key(wide_d.KEY_L)
+        m.irq()
+        self.assertNotEqual(set(panel_map(m)), {0})                            # L seule : panneau
+        bg2cnt_bar = m.r16(0x0400000C)
+        m.mem.write(0x04000130, 0x0FF, 2)                                      # L+R appuyees (registre materiel)
+        m.key(wide_d.KEY_L | wide_d.KEY_R)
+        m.irq()
+        self.assertEqual(m.r16(0x04000304), 0x0203)                            # ecran du bas en haut
+        self.assertNotEqual(m.r16(0x0400000C), bg2cnt_bar)                     # barre et panneau rendus au jeu
+        m.mem.write(0x04000130, 0x3FF, 2)                                      # relachees
+        m.key(0)
+        m.irq()
+        m.mem.write(0x04000130, 0x0FF, 2)                                      # L+R de nouveau : retour
+        m.irq()
+        m.mem.write(0x04000130, 0x3FF, 2)
+        m.irq()
+        self.assertNotEqual(m.r16(0x04000304), 0x0203)
+        self.assertEqual(m.r16(0x0400000C), bg2cnt_bar)                        # barre revenue
+        self.assertEqual(set(panel_map(m)), {0})                               # L relachee : pas de panneau
+
+    def test_the_tab_shows_an_l_keycap(self):
+        tx, th, _, _ = attack_bar.TAB
+        kx, ky = tx + 7, attack_bar.Y0 - th + 3
+        r = attack_bar.roles()
+        white = {(x - kx, y - ky) for (x, y), (_, i) in r.items()
+                 if i == attack_bar.I_WHITE and kx <= x < kx + 10 and ky <= y < ky + 9}
+        self.assertEqual(white, {(3, j) for j in range(2, 7)} | {(4, 6), (5, 6), (6, 6)})   # « L », pas « Y »
 
 
 if __name__ == "__main__":
