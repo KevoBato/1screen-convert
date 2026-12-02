@@ -47,14 +47,15 @@ PLANS = {
     UNIVERSAL_SWAP: Plan(
         UNIVERSAL_SWAP, "L+R screen swap (any DS game)",
         ("Press L and R together to show the other screen on top; press again to come back",
-         "Platinum (any language): in battle, the command, move, bag and party screens come to the top "
-         "by themselves; L+R still swaps",
-         "Black and White, Black 2 and White 2 (any language): same in battle, and the bag and party lists are on "
-         "top outside battle too; L+R still swaps",),
+         "Platinum (any language): in battle, a bar on the top screen shows the commands and moves (hold Y for "
+         "details); bag and party come to the top by themselves; L+R still swaps",
+         "Black and White, Black 2 and White 2 (any language): battle menu and move bar on the top screen (hold Y "
+         "for details); bag, party, X menu and save screen come to the top; L+R still swaps",),
         ("Experimental: this exact file was never tested",
-         "Auto-swap checked on French Platinum, Black and Black 2 only (White, White 2: same code, untried)",
-         "Black / Black 2: the X menu itself stays on the other screen (press L+R)",
-         "Menus are not redrawn: outside battle, when the game needs the bottom screen, press L+R",
+         "Checked on French Platinum (wild battles), Black and Black 2 only (White, White 2: same code, untried)",
+         "Triple and rotation battles, and Platinum trainer or double battles: not tested",
+         "Other games, or battle data not confirmed: plain L+R swap only",
+         "Outside battle, when the game needs the bottom screen, press L+R",
          "Touch-only screens still need a touch screen",
          "DSi-enhanced games are produced for DS mode")),
 }
