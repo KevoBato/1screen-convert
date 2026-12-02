@@ -29,7 +29,11 @@ REGION_Y = REGION_ROW0 * 8
 SLOTS = 32 * REGION_ROWS
 PILLS = ((10, 4), (106, 4), (10, 26), (106, 26))   # coin de chaque pastille, relatif a la barre
 PW, PH = 84, 18
-BOX = (196, 4, 56, 40)
+BOX = (196, 4, 56, 40)                      # boite de la barre Gen 4 (Platine, HG/SS : gen4_bar, gen4_wide)
+# Gen 5 (retour utilisateur 2026-12-02 : « les lettres PP touchent le bord ») : 1 px de plus de chaque cote ;
+# avec la copie des PP limitee a x 198-249 / y 169-183, au moins 2 px de fond entre le texte du jeu et le contour
+BOX_G5 = (195, 4, 58, 40)
+PP_DST = (198, 169, 52, 15)                 # Gen 5 : rectangle ou sont recopies les « PP xx/yy » du jeu
 TAB = (4, 12, 56, 14)                       # languette : x, hauteur au-dessus de la barre, largeur, hauteur
 BADGE = (208, 152)                          # badge 32 x 16 : cases 26-29, rangees 19-20
 PAL_BADGE, PAL_FRAME, PAL_PILL0 = 10, 11, 12
@@ -107,7 +111,7 @@ INFO = ("###.......##.....",
         "###.#..#.#....##.")
 
 
-def roles():
+def roles(box=BOX):
     """Zone en index de palette : (x, y) ecran -> (groupe, index) ; groupe -1 commun, k pastille k."""
     px = {}
 
@@ -145,7 +149,7 @@ def roles():
         tri = {(cx + i, cy + j) for j in range(10) for i in range(7) if i <= min(j, 9 - j) + 1}
         put(tri, I_CUR, k)
         put(edge(tri), I_CUROUT, k)
-    bx, by, bw, bh = BOX
+    bx, by, bw, bh = box
     panel = rounded(bx, Y0 + by, bw, bh, 2)
     put(panel, I_PANEL)
     put(edge(panel), I_DARK)
@@ -160,7 +164,7 @@ def badge_slots():
 
 def art():
     """(tuiles uniques [32 o], entree par case = palette << 12 | tuile unique) ; tuile 0 vide."""
-    px = roles()
+    px = roles(BOX_G5)
     badge = set(badge_slots())
     uniq, index, slots = [bytes(32)], {bytes(32): 0}, []
     for s in range(SLOTS):
@@ -186,8 +190,8 @@ def art():
     return uniq, slots
 
 
-def box_slots():
-    bx, by, bw, bh = BOX
+def box_slots(box=BOX_G5):
+    bx, by, bw, bh = box
     rows = range((Y0 + by - REGION_Y) // 8, (Y0 + by + bh - 1 - REGION_Y) // 8 + 1)
     return [r * 32 + c for r in rows for c in range(bx // 8, (bx + bw - 1) // 8 + 1)]
 
@@ -376,8 +380,10 @@ def blits():
         qx, qy = (k & 1) * 128, (k >> 1) * 48
         # nom centre a qx + 64 dans la fenetre, recentre sur la pastille, rogne a l'interieur du contour
         names.append((qx + 64 - 42 + 3, qy + 10, px0 + 3, Y0 + py0 + 1 - REGION_Y, PW - 6, PH - 2))
-        # « PP xx/yy » commence a qx + 53 ; dans la boite a x 198, y 171
-        pps.append((qx + 52, qy + 26, 197, 169 - REGION_Y, 54, 17))
+        # « PP xx/yy » occupe qx + 53 .. qx + 104 (ombre comprise) et les rangees qy + 28 .. qy + 38 : seule
+        # cette zone est recopiee (PP_DST), a 2 px du contour de BOX_G5 de chaque cote
+        dx, dy, w, h = PP_DST
+        pps.append((qx + 53, qy + 26, dx, dy - REGION_Y, w, h))
     return names + pps
 
 
