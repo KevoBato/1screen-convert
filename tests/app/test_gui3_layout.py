@@ -98,7 +98,7 @@ class NoCardClippedTest(unittest.TestCase):
         from osc.app import romconvert_model
         from osc.app.controller import Controller
         base = romconvert_model.build(Controller())
-        long_feat = (("ok", "Battles on top, moves redrawn, Y for details"),
+        long_feat = (("ok", "Battles on top, moves redrawn, L for details"),
                      ("ok", "Bag and party on top in battle; L+R elsewhere"),
                      ("warn", "Trainer and double battles untested"))
         return base, dataclasses.replace(

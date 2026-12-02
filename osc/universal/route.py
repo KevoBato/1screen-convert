@@ -47,9 +47,9 @@ PLANS = {
     UNIVERSAL_SWAP: Plan(
         UNIVERSAL_SWAP, "L+R screen swap (any DS game)",
         ("Press L and R together to show the other screen on top; press again to come back",
-         "Platinum (any language): in battle, a bar on the top screen shows the commands and moves (hold Y for "
+         "Platinum (any language): in battle, a bar on the top screen shows the commands and moves (hold L for "
          "details); bag and party come to the top by themselves; L+R still swaps",
-         "Black and White, Black 2 and White 2 (any language): battle menu and move bar on the top screen (hold Y "
+         "Black and White, Black 2 and White 2 (any language): battle menu and move bar on the top screen (hold L "
          "for details); bag, party, X menu and save screen come to the top; L+R still swaps",),
         ("Experimental: this exact file was never tested",
          "Checked on French Platinum (wild battles), Black and Black 2 only (White, White 2: same code, untried)",

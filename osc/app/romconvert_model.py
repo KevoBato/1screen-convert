@@ -155,7 +155,7 @@ FEATURES_LR_AUTO = (("ok", "Plays on one screen: L+R shows the other screen"),
 # Noire / Blanche, Noire 2 / Blanche 2 (IRB, IRA, IRE, IRD) : ce qui est verifie en jeu (melonDS, versions
 # francaises, FINAL-01) et ce qui ne l'est pas ; « when recognised » : signatures du jeu (romhacks, autres
 # versions : repli sur la bascule simple, jamais une modification incertaine).
-FEATURES_GEN5 = (("ok", "Battles on top: menus redrawn, move colours, Y for details"),
+FEATURES_GEN5 = (("ok", "Battles on top: menus redrawn, move colours, L for details"),
                  ("ok", "Menu X, save, bag and party come to the top"),
                  ("warn", "Triple and rotation battles not tested yet"))
 # (la copie des sauvegardes est deja demandee par la case obligatoire de la carte « Output » : 3 points tiennent
@@ -164,7 +164,7 @@ GEN5_CODES = ("IRB", "IRA", "IRE", "IRD")
 # Platine (CPU) : barre de combat Gen 4 (osc.universal.gen4_wide, experimentale) verifiee en jeu sur des combats
 # sauvages simples (CLOSURE-02) ; 3 points pour tenir dans la carte « Support » a 1366 x 768 (capture
 # closure02/gui/principale-1366x768.png : 4 points debordaient).
-FEATURES_PLATINUM = (("ok", "Battles on top, moves redrawn, Y for details"),
+FEATURES_PLATINUM = (("ok", "Battles on top, moves redrawn, L for details"),
                      ("ok", "Bag and party on top in battle; L+R elsewhere"),
                      ("warn", "Trainer and double battles untested"))
 PLATINUM_CODES = ("CPU",)

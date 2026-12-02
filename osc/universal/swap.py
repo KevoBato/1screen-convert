@@ -593,7 +593,7 @@ def _extend_host(rom, spec, blob):
 
 def _attach_wide_d(arm9, layout, overlays, log, rom=None):
     """Menu D elargi (Noire / Blanche) si tout est reconnu et si le programme tient dans l'ITCM libre ; avec la
-    ROM, Etat 2 de la barre des attaques (details, touche Y) si sa variante le permet."""
+    ROM, Etat 2 de la barre des attaques (details, touche L) si sa variante le permet."""
     from . import wide_d as wd
     spec = wd.prepare(arm9, layout.base, layout.auto.family)
     if spec is None:
@@ -603,7 +603,7 @@ def _attach_wide_d(arm9, layout, overlays, log, rom=None):
     placed = _details_place(rom, spec) if rom is not None else None
     actor = _actor_global(rom, spec, layout.auto) if placed else 0
     if placed and not actor:
-        log("barre des attaques : variable du combat non confirmee, details (Y) et couleurs des types desactives")
+        log("barre des attaques : variable du combat non confirmee, details (L) et couleurs des types desactives")
         placed = None
     specs = ([dataclasses.replace(spec, details=placed[1], scratch=placed[2], actor_global=actor)] if placed else []) + [spec]
     for s in specs:
@@ -617,7 +617,7 @@ def _attach_wide_d(arm9, layout, overlays, log, rom=None):
     layout.auto = candidate
     log(f"menu D elargi : calque BG2 transparent, lecture des touches a {layout.base + spec.key_site:#010x}")
     if s.details:
-        log(f"barre des attaques, details (Y) : {len(placed[0])} o a {s.details:#010x} (fin de l'overlay "
+        log(f"barre des attaques, details (L) : {len(placed[0])} o a {s.details:#010x} (fin de l'overlay "
             f"{s.variant.host}), tampon {s.scratch:#010x}")
 
 

@@ -2,8 +2,11 @@
 
 ## 2.1.0-rc.4 (candidate, not published)
 
+- Move details now open with **L held** (instead of Y) on every move bar (Platinum, Black / Black 2,
+  HeartGold / SoulSilver), shown by an **"L Info"** tab on the bar. While the bar is shown, L is kept from the game
+  (safe with the "L=A" button option); Y goes back to the game; L+R still swaps screens.
 - HeartGold FR / SoulSilver FR (experimental, opt-in): move bar on the top screen, as on Platinum (names redrawn,
-  type colours, PP, hold **Y** for details, L+R shows the game's page). Outputs `crossover-x9` (HeartGold) and
+  type colours, PP, hold **L** for details, L+R shows the game's page). Outputs `crossover-x9` (HeartGold) and
   `barre-attaques` (SoulSilver); checked in wild battles. Default outputs unchanged (x7 `a558ec7e`, SoulSilver
   `13faa035`).
 - App on small screens: the interface scale fits the screen (1366 × 768 at 125 / 150 % now usable), the card zone

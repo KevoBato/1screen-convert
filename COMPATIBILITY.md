@@ -29,7 +29,7 @@ The same results are kept in machine-readable form in `compat/compatibility-data
 |---|---|---|---|---|---|
 | Conversion route | verified profile (x7) | verified profile (experimental) | `lr-swap` + Gen 4 battle bar (experimental) | `lr-swap` + Gen 5 | `lr-swap` + Gen 5 |
 | Exploration, menus on top | Checked (earlier versions) | Checked (earlier versions) | Checked (already on top) | Checked (X menu, save screen, bag, party) | Checked (X menu, bag, party) |
-| Single battles | Checked (2×2 menu, earlier versions) | Checked (earlier versions) | Checked: command bar, 2×2 D-pad, move bar (names redrawn, type colours, PP), empty slot / CANCEL, **Y** details, bag and party full screen, flee, victory | Checked (menu + move bar + Y details) | Checked (menu + move bar + Y details) |
+| Single battles | Checked (2×2 menu, earlier versions) | Checked (earlier versions) | Checked: command bar, 2×2 D-pad, move bar (names redrawn, type colours, PP), empty slot / CANCEL, **L** details, bag and party full screen, flee, victory | Checked (menu + move bar + L details) | Checked (menu + move bar + L details) |
 | Trainer battles | Checked (earlier versions) | Checked (earlier versions) | Not tested (not reached with the saves at hand) | Checked | Checked |
 | Double battles | Not tested | Not tested | Not tested | Not tested in game (same code as Black 2) | Checked (both Pokémon, target page, cancel, victory) |
 | Triple battles | — | — | — | Code-tested only | Code-tested only |
@@ -42,7 +42,7 @@ Platinum battle bar: the bottom screen draws move names as sprites; the bar reco
 (with your ROM's own font and texts, read when converting) and redraws it in the same lettering as ATTAQUE / FUITE.
 An unrecognised name keeps the game's own pixels. Set `OSC_GEN4_BAR=0` before converting to keep the plain screen
 swap. HeartGold FR / SoulSilver FR get the same kind of move bar as **separate experimental outputs** (`crossover-x9`,
-`barre-attaques`): checked in melonDS in wild battles (moves, type colours, PP, Y details, cancel, a used move,
+`barre-attaques`): checked in melonDS in wild battles (moves, type colours, PP, L details, cancel, a used move,
 L+R to the game's own page, flee); trainer and double battles not tested. The default outputs (x7, SoulSilver)
 are unchanged byte for byte.
 
