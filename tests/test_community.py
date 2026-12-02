@@ -127,7 +127,7 @@ class FormAndGui(unittest.TestCase):
         self.assertIn("ISSUE_FORM_URL", body)
         self.assertNotIn("urllib", body)
         self.assertNotIn("webbrowser", body)                             # l'adresse est copiee, jamais ouverte
-        self.assertIn('("Report compatibility", self.show_report, False)', src)
+        self.assertIn('("Report compatibility \u2197", self.show_report, False)', src)
 
 
 if __name__ == "__main__":

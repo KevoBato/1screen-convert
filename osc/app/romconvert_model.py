@@ -166,7 +166,7 @@ GEN5_CODES = ("IRB", "IRA", "IRE", "IRD")
 # closure02/gui/principale-1366x768.png : 4 points debordaient).
 FEATURES_PLATINUM = (("ok", "Battles on top, moves redrawn, Y for details"),
                      ("ok", "Bag and party on top in battle; L+R elsewhere"),
-                     ("warn", "Trainer and double battles not tested yet"))
+                     ("warn", "Trainer and double battles untested"))
 PLATINUM_CODES = ("CPU",)
 
 

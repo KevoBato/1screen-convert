@@ -256,7 +256,7 @@ class RomConvertView:
         for row, (text, command, active) in enumerate((("Conversion", lambda: None, True),
                                                        ("Reports", self.on_reports, False),
                                                        ("Help", self.show_help, False),
-                                                       ("Report compatibility", self.show_report, False))):
+                                                       ("Report compatibility ↗", self.show_report, False))):
             item = self._nav_item(nav, text, command, active)
             item.grid(row=row, column=0, sticky="ew", pady=px(2))
             self.nav.append(item)
@@ -647,7 +647,9 @@ class RomConvertView:
         ty = y_mid + art_h / 2 + px(22)
         # CLOSURE-02 : a 150 % les dessins retrecissent (scale < 1) mais pas les legendes : largeur bornee par
         # l'ecart des deux centres (sinon « Two screens... » chevauche « One screen... », capture 1920x1080-150)
-        cap_w = max(px(90), min(px(190), (xa + aw / 2) - (x0 + bw / 2) - px(28)))
+        cap_w = min(px(190), (xa + aw / 2) - (x0 + bw / 2) - px(28))
+        if cap_w < px(120):                                              # colonne trop etroite (1366 x 768 a 125 %) :
+            return                                                       # pas de legendes plutot qu'un chevauchement
         for cx, title, text in ((x0 + bw / 2, "Your game", "Two screens: action on top, menus below."),
                                 (xa + aw / 2, "After conversion",
                                  m.after_caption)):
@@ -886,11 +888,17 @@ class RomConvertView:
                  wraplength=px(580)).pack(fill="x", padx=px(20), pady=(px(16), px(8)))
         row = tk.Frame(win, bg=COL["card"])
         row.pack(side="bottom", fill="x", padx=px(20), pady=px(14))     # boutons toujours visibles
-        txt = tk.Text(win, wrap="word", font=self.f["small"], fg=COL["ink1"], bg=COL["card"], bd=0, height=8,
-                      padx=px(20), pady=px(8), highlightthickness=1, highlightbackground=COL["line"])
+        box = tk.Frame(win, bg=COL["card"])
+        box.pack(fill="both", expand=True, padx=px(20))
+        bar = tk.Scrollbar(box, orient="vertical")
+        txt = tk.Text(box, wrap="word", font=self.f["small"], fg=COL["ink1"], bg=COL["card"], bd=0, height=8,
+                      padx=px(20), pady=px(8), highlightthickness=1, highlightbackground=COL["line"],
+                      yscrollcommand=bar.set)
+        bar.configure(command=txt.yview)
         txt.insert("end", text)
         txt.configure(state="disabled")
-        txt.pack(fill="both", expand=True, padx=px(20))
+        bar.pack(side="right", fill="y")
+        txt.pack(side="left", fill="both", expand=True)
 
         def copy(value, note):
             self.root.clipboard_clear()
