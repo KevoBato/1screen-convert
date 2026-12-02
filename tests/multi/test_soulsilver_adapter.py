@@ -105,7 +105,7 @@ class B_Declaration(unittest.TestCase):
     def test_the_declaration_is_coherent(self):
         check_spec(ssspec.SPEC)
         self.assertEqual(ssspec.SPEC.game_codes, frozenset({"IPGF"}))
-        self.assertEqual(ssspec.SPEC.stages, ("upstream_patch",))
+        self.assertEqual(ssspec.SPEC.stages, ("upstream_patch", "move_bar"))
         self.assertTrue(ssspec.SPEC.experimental)
         self.assertFalse(ssspec.SPEC.synthetic)
         self.assertEqual(ssspec.SPEC.base_output_name, "1screenhgss-ss-historique")
@@ -131,7 +131,8 @@ class B_Declaration(unittest.TestCase):
         self.assertIs(adapters.spec_for(ssspec.NAME), ssspec.SPEC)
 
     def test_no_heartgold_value_and_only_the_hook_patch_is_catalogued(self):
-        self.assertEqual(ssspec.catalog(), {"ui_layer": frozenset(), "hook_patch_set": frozenset({"battle-cursor-shown"})})
+        self.assertEqual(ssspec.catalog(), {"ui_layer": frozenset(), "hook_patch_set": frozenset({"battle-cursor-shown"}),
+                                            "move_bar_set": frozenset({"gen4-move-bar-ss"})})
 
     def test_the_upstream_reference_is_the_upstream_one(self):
         import sys

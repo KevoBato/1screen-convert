@@ -57,7 +57,7 @@ class Shipped(unittest.TestCase):
         ct = build()
         kinds = [(o.name, o.kind) for o in ct.outputs]
         self.assertEqual(kinds[0], ("1screenhgss-historique", "profil"))
-        self.assertEqual(sum(1 for _n, k in kinds if k == "variante"), 8)
+        self.assertEqual(sum(1 for _n, k in kinds if k == "variante"), 9)
         self.assertEqual([n for n, k in kinds if k == "candidat"], [])
         self.assertEqual([o.name for o in ct.outputs if o.default], ["crossover-x7"])
 

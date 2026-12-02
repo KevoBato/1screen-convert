@@ -188,8 +188,8 @@ class Paths(Workspace):
         self.assertEqual([e["code"] for e in compat.user_catalog(shipped)], ["IPKF"])
         both = compat.user_catalog(shipped, include_experimental=True)
         self.assertEqual([e["code"] for e in both], ["IPKF", "IPGF"])
-        # base experimentale + variante experimentale `curseur-combat` (AN04-FIX), jamais par defaut
-        self.assertEqual([o["statut"] for o in both[1]["sorties"]], [EXPERIMENTAL, EXPERIMENTAL])
+        # base experimentale + variantes experimentales `barre-attaques` et `curseur-combat`, jamais par defaut
+        self.assertEqual([o["statut"] for o in both[1]["sorties"]], [EXPERIMENTAL, EXPERIMENTAL, EXPERIMENTAL])
 
     def test_the_service_offers_it_only_as_an_experimental_output_to_confirm(self):
         registry, rom, d = self.fake_registry(fake_ss())

@@ -480,8 +480,14 @@ class Catalogue(unittest.TestCase):
         self.assertEqual(len(outputs), len(set(outputs)))
 
     def test_only_x8_declares_a_resident_set(self):
-        self.assertEqual([v.id for v in self.registry.variants if "resident_patch_set" in v.transform],
-                         ["crossover-x8"])
+        """x8 : le seul bloc resident en ITCM ; x9 : la barre des attaques (RAM, hgss_movebar), rien d'autre."""
+        from osc.adapters import hgss_movebar
+        declared = {v.id: v.transform["resident_patch_set"] for v in self.registry.variants
+                    if "resident_patch_set" in v.transform}
+        self.assertEqual(sorted(declared), ["crossover-x8", "crossover-x9"])
+        self.assertIn(declared["crossover-x8"], resident.PATCH_SETS)
+        self.assertIn(declared["crossover-x9"], hgss_movebar.PATCH_SETS)
+        self.assertNotIn(declared["crossover-x9"], resident.PATCH_SETS)
         self.assertNotIn("resident_patch_set", self.registry.profiles[0].transform)
 
 

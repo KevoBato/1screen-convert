@@ -117,11 +117,12 @@ class Loading(unittest.TestCase):
         hg = [v for v in loaded.variants if v.profile == loaded.profiles[0].id]
         self.assertEqual([v.id for v in hg],
                          ["crossover-x1", "crossover-x2", "crossover-x3", "crossover-x4",
-                          "crossover-x5", "crossover-x6", "crossover-x7", "crossover-x8"])
+                          "crossover-x5", "crossover-x6", "crossover-x7", "crossover-x8", "crossover-x9"])
         self.assertEqual(hg[0].input_sha256, loaded.profiles[0].sha256)
         self.assertEqual(hg[0].transform, {"ui_layer": "crossover-x1"})
         self.assertEqual(hg[0].ui.get("validated"), False)
-        self.assertEqual([v.id for v in loaded.variants if v.profile != loaded.profiles[0].id], ["curseur-combat"])
+        self.assertEqual([v.id for v in loaded.variants if v.profile != loaded.profiles[0].id],
+                         ["barre-attaques", "curseur-combat"])
 
     def test_shipped_profile_uses_no_layer(self):
         self.assertNotIn("ui_layer", Registry.load().profiles[0].transform)
@@ -132,11 +133,11 @@ class Loading(unittest.TestCase):
     def test_only_x3_to_x7_name_resources(self):
         named = [v.id for v in Registry.load().variants if "resource_set" in v.transform]
         self.assertEqual(named, ["crossover-x3", "crossover-x4", "crossover-x5", "crossover-x6",
-                                 "crossover-x7", "crossover-x8"])
+                                 "crossover-x7", "crossover-x8", "crossover-x9"])
 
     def test_only_x7_names_a_code_patch(self):
         named = [v.id for v in Registry.load().variants if "code_patch_set" in v.transform]
-        self.assertEqual(named, ["crossover-x7", "crossover-x8"])
+        self.assertEqual(named, ["crossover-x7", "crossover-x8", "crossover-x9"])
         self.assertNotIn("code_patch_set", Registry.load().profiles[0].transform)
 
     def test_x7_is_the_grid_plus_resources_and_code_and_is_the_qualified_default(self):

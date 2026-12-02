@@ -48,6 +48,9 @@ class Family:
 
 FAMILIES = {
     "Platinum": Family("graphic/pl_font.narc", 2, "msgdata/pl_msg.narc", 647, "poketool/waza/pl_waza_tbl.narc"),
+    # HeartGold / SoulSilver (archives a/0/x/y) : police n 4 des sprites du combat (verifiee au pixel pres sur
+    # « Griffe », « Groz'Yeux », « Pistolet a O », releve HG-X7-4), noms 750, donnees des attaques a/0/1/1
+    "HeartGold": Family("a/0/1/6", 4, "a/0/2/7", 750, "a/0/1/1"),
 }
 
 # type Gen 4 (0-17, 9 = « ??? ») -> index de la palette OSC des types (attack_bar.TYPE_COLOURS, ordre Gen 5)

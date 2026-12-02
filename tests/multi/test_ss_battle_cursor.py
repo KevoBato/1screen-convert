@@ -286,7 +286,7 @@ class F_Registry(unittest.TestCase):
     def setUp(self):
         self.reg = Registry.load()
         self.base = next(p for p in self.reg.profiles if p.id == SS_ID)
-        self.variant = next(v for v in self.reg.variants if v.profile == SS_ID)
+        self.variant = next(v for v in self.reg.variants if v.profile == SS_ID and v.id == "curseur-combat")
         self.identity = dataclasses.replace(describe(fake_ss()), sha256=self.base.sha256, sha1=self.base.sha1,
                                             size=self.base.size, game_code=self.base.game_code)
 
@@ -343,7 +343,7 @@ class G_HeartGold(unittest.TestCase):
     def test_heartgold_variants_and_default_are_unchanged(self):
         reg = Registry.load()
         hg = [v.id for v in reg.variants if v.profile == "IPKF-f0901656"]
-        self.assertEqual(hg, [f"crossover-x{i}" for i in range(1, 9)])
+        self.assertEqual(hg, [f"crossover-x{i}" for i in range(1, 10)])
         self.assertEqual(reg.profiles[0].default_variant, "crossover-x7")
 
 

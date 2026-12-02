@@ -45,10 +45,12 @@ PROFILE_KEYS = frozenset({"adapter", "upstream_version", "payload_version", "nds
 # Une variante ne change jamais l'adaptateur. `ui_layer` reste declarable mais sans valeur cataloguee : rien de
 # HeartGold ne s'applique a SoulSilver. `hook_patch_set` (AN04-FIX) est la seule cle qu'une variante SoulSilver
 # peut changer, et `rules` exige qu'elle soit seule.
-VARIANT_KEYS = frozenset({"ui_layer", "hook_patch_set"})
+VARIANT_KEYS = frozenset({"ui_layer", "hook_patch_set", "move_bar_set"})
 SS_VARIANT_KEYS = frozenset({"hook_patch_set"})
+# barre des attaques (hgss_movebar, experimental) : seule, sur la sortie du profil
+SS_BAR_KEYS = frozenset({"move_bar_set"})
 HG_ONLY_KEYS = frozenset({"ui_layer", "resource_set", "code_patch_set", "resident_patch_set"})
-STAGES = ("upstream_patch",)
+STAGES = ("upstream_patch", "move_bar")
 REQUIRED_STAGES = ("upstream_patch",)
 OBSERVED = (
     "conversion du dump IPGF-ba78f6ff : sortie 13faa035, deterministe, sans degradation",
@@ -69,8 +71,10 @@ NON_VERIFIED = (
 
 
 def catalog() -> dict:
+    from . import hgss_movebar
     return {"ui_layer": frozenset(),          # aucune couche HeartGold n'est valable pour SoulSilver
-            "hook_patch_set": frozenset(hgss_hook.PATCH_SETS)}
+            "hook_patch_set": frozenset(hgss_hook.PATCH_SETS),
+            "move_bar_set": frozenset(hgss_movebar.SS_PATCH_SETS)}
 
 
 def rules(contract) -> list[str]:
@@ -80,7 +84,7 @@ def rules(contract) -> list[str]:
     for output in contract.outputs:
         if output.kind == "variante":
             keys = set(dict(output.transform))
-            if keys != SS_VARIANT_KEYS:
+            if keys != SS_VARIANT_KEYS and keys != SS_BAR_KEYS:
                 bad.append(f"{output.name} : seule une variante `hook_patch_set` est admise pour SoulSilver "
                            f"(aucune variante HeartGold), cles : {', '.join(sorted(keys)) or 'aucune'}")
             if output.status != "EXPERIMENTAL":

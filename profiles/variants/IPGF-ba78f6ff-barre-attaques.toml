@@ -1,0 +1,29 @@
+# Variante EXPERIMENTALE du profil SoulSilver IPGF-ba78f6ff : barre des attaques sur l'ecran du haut (barre Gen 4
+# de Platine, comme crossover-x9 pour HeartGold), ajoutee a la sortie du profil 13faa035.
+# Jamais par defaut : la sortie par defaut de SoulSilver reste 13faa035 (profil inchange).
+schema = 1
+id = "barre-attaques"
+profile = "IPGF-ba78f6ff"
+status = "EXPERIMENTAL"
+input_sha256 = "bd224ab12e954c6469abcad66415a3dbeda68cebb14f66db4e29f4460f7502ca"
+
+demonstrated = [
+  "melonDS 1.1 (banc A0), combat sauvage Route 30 : barre des attaques sur la scene (noms, couleurs des types dont Plante, PP, case vide)",
+  "Y maintenue : panneau de details (Tranch'Herbe : PLANTE, POUVOIR 55, PRECISION 95, description du jeu)",
+  "L+R : page native du jeu, L+R de nouveau : la barre ; attaque lancee et retour au menu de combat ; fuite et terrain",
+]
+
+limitations = [
+  "EXPERIMENTAL : SoulSilver FR n'est pas pris en charge officiellement ; cette variante ne l'est pas non plus.",
+  "Un seul combat sauvage observe (melonDS 1.1 banc A0, touches postees par un banc automatique) : ni dresseur, ni double, ni K.O., ni capture, ni changement de Pokemon avec la barre.",
+  "Non combinee avec le correctif du curseur (curseur-combat) : le menu de combat est celui du profil 13faa035.",
+  "Programme et donnees (107 Ko) dans le haut de l'arene principale du SDK, jamais distribue au releve (bas 0x023C015C) : haut abaisse a 0x023C5600, environ 21 Ko restent libres ; jeu sans fil et Pokewalker non essayes.",
+  "Valable uniquement pour cette empreinte d'entree et la charge utile 1ScreenHGSS v36.",
+]
+
+[transform]
+move_bar_set = "gen4-move-bar-ss"
+
+[output]
+size = 127519432
+sha256 = "120f3d6013f0ebfcfef0e2f24619aa42c5a0591e918dfbc38c2f31cd56c76743"

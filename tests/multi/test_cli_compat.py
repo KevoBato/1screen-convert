@@ -67,9 +67,10 @@ class CompatibilityCatalogue(unittest.TestCase):
         entries = compat.user_catalog(Registry.load())
         self.assertEqual([e["code"] for e in entries], ["IPKF"])
         outputs = {o["sortie"]: o for o in entries[0]["sorties"]}
-        self.assertEqual(len(outputs), 9)
+        self.assertEqual(len(outputs), 10)
         self.assertTrue(outputs["crossover-x7"]["defaut"])
         self.assertTrue(outputs["crossover-x8"]["experimental"])
+        self.assertTrue(outputs["crossover-x9"]["experimental"])
         self.assertFalse(any(name.startswith("LAB-") for name in outputs))
 
     def test_synthetic_profiles_never_enter_the_user_catalogue(self):

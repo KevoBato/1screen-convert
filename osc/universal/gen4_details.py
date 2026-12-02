@@ -27,9 +27,12 @@ class Files:
     descs: int = 646
     labels: tuple = (645, 23, 24)
     moves: str = "poketool/waza/pl_waza_tbl.narc"
+    family: str = "Platinum"                 # famille des noms (gen4_names.FAMILIES)
 
 
 PLATINUM = Files()
+# HeartGold / SoulSilver : police systeme n 0, descriptions 749, ecran Resume 747 (23 POUVOIR, 24 PRECISION)
+HEARTGOLD = Files("a/0/1/6", 0, "a/0/2/7", 749, (747, 23, 24), "a/0/1/1", "HeartGold")
 CATEGORY_GEN4_TO_OSCD = {0: 1, 1: 2, 2: 0}
 NEWLINE_GEN4 = 0xE000
 
@@ -129,5 +132,5 @@ def build(rom, files: Files = PLATINUM) -> bytes:
             moves.append(bytes(5))
             continue
         moves.append(bytes((gn.osc_type(m[4]), 0, CATEGORY_GEN4_TO_OSCD.get(m[2], 0), m[3], m[5])))
-    names = [_clean(m) for m in gn.messages(msg[gn.FAMILIES["Platinum"].names])]
+    names = [_clean(m) for m in gn.messages(msg[gn.FAMILIES[files.family].names])]
     return details.pack(font, descs, names, labels, moves)

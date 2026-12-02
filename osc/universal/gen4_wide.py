@@ -199,12 +199,12 @@ class DLayout:
     end: int
 
 
-def build_details(rom, base: int):
-    """(octets, DLayout) : bloc OSCD de Platine (gen4_details) + art du panneau + tampon de composition."""
+def build_details(rom, base: int, files=None):
+    """(octets, DLayout) : bloc OSCD (gen4_details ; Platine par defaut) + art du panneau + tampon de composition."""
     from . import attack_bar as ab
     from . import gen4_bar as g
     from . import gen4_details as gd
-    oscd = gd.build(rom)
+    oscd = gd.build(rom) if files is None else gd.build(rom, files)
     uniq, slots, icons = ab.panel_art()
     src = [e & 0xFFF for e in slots]
     pmap = [(g._remap(e) >> 12) << 12 | (PANEL_TILE0 + k) for k, e in enumerate(slots)]
@@ -344,24 +344,20 @@ def _wh_tables():
     return w, h
 
 
-def source(irq_addr: int, auto, spec: Gen4Spec) -> str:
-    from . import attack_bar as ab
-    from . import gen4_bar as g
-    lay = layout_of(spec)
-    wt, ht = _wh_tables()
-    W = lay.work
-    pills = ", ".join(f"{x}, {ab.Y0 + y - g.ab.REGION_Y + g.TEXT_DY - 3}" for x, y in ab.PILLS)
-    pill_rects = ", ".join(f"{x + 3}, {ab.Y0 + y + 1}, {ab.PW - 6}, {ab.PH - 2}" for x, y in ab.PILLS)
-    badge_slots = ", ".join(str(s * 32) for s in ab.badge_slots())
-    name_ink = [0] * 16
-    for k, v in g.NAME_INK.items():
-        name_ink[k] = v
-    pp_ink = [0] * 16
-    for k, v in g.PP_INK_WHITE.items():
-        pp_ink[k] = v
-    cancel_ink = [0] * 16
-    for k, v in g.CANCEL_INK.items():
-        cancel_ink[k] = v
+def _rec_key_platinum(W: int) -> str:
+    return f"""rec_key:
+        ldr ip, ={W + SPR:#x}
+        add ip, ip, r0, lsl #3
+        ldrb r0, [ip, #2]
+        ldrsh ip, [ip]
+        add ip, ip, #512
+        add r0, ip, r0, lsl #16
+        bx lr
+"""
+
+
+def _entry_platinum(irq_addr: int, auto, spec: Gen4Spec) -> str:
+    """Entree de Platine : table des overlays du jeu, bascule automatique XOR L+R, puis barre."""
     ids = auto.ids
     return f"""
 entry:
@@ -517,6 +513,32 @@ leave:
         push {{lr}}
         b {irq_addr + 4:#x}
 
+"""
+
+
+def source(irq_addr: int, auto, spec: Gen4Spec, entry: str | None = None, rec_key: str | None = None) -> str:
+    """Texte du programme. `entry` / `rec_key` : variantes d'une autre famille (HeartGold) ; par defaut
+    l'entree de Platine, inchangee."""
+    from . import attack_bar as ab
+    from . import gen4_bar as g
+    lay = layout_of(spec)
+    wt, ht = _wh_tables()
+    W = lay.work
+    pills = ", ".join(f"{x}, {ab.Y0 + y - g.ab.REGION_Y + g.TEXT_DY - 3}" for x, y in ab.PILLS)
+    pill_rects = ", ".join(f"{x + 3}, {ab.Y0 + y + 1}, {ab.PW - 6}, {ab.PH - 2}" for x, y in ab.PILLS)
+    badge_slots = ", ".join(str(s * 32) for s in ab.badge_slots())
+    name_ink = [0] * 16
+    for k, v in g.NAME_INK.items():
+        name_ink[k] = v
+    pp_ink = [0] * 16
+    for k, v in g.PP_INK_WHITE.items():
+        pp_ink[k] = v
+    cancel_ink = [0] * 16
+    for k, v in g.CANCEL_INK.items():
+        cancel_ink[k] = v
+    ids = auto.ids
+    head = entry if entry is not None else _entry_platinum(irq_addr, auto, spec)
+    return head + f"""
 @ ---------------------------------------------------------------- OAM du bas -> enregistrements (8 o chacun)
 @ +0 x signe, +2 y, +3 forme << 2 | taille, +4 tuile, +6 pal | prio << 4 | hf << 6 | vf << 7, +7 utilise
 oam_parse:
@@ -896,15 +918,7 @@ icon_out:
         .pool
 
 @ r0 = index d'enregistrement -> r0 = cle de tri (y << 16) + x + 512 ; detruit ip
-rec_key:
-        ldr ip, ={W + SPR:#x}
-        add ip, ip, r0, lsl #3
-        ldrb r0, [ip, #2]
-        ldrsh ip, [ip]
-        add ip, ip, #512
-        add r0, ip, r0, lsl #16
-        bx lr
-
+{rec_key if rec_key is not None else _rec_key_platinum(W)}
 @ ---------------------------------------------------------------- pixels d'un sprite
 @ r0 = enregistrement, r1 = fonction (r0 = x, r1 = y, r2 = valeur ; garde r4-r11) ; detruit r0-r3, ip
 spr_pix:
