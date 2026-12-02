@@ -879,9 +879,9 @@ class RomConvertView:
         work_w, work_h = _work_area(self.root)                           # tient a l'ecran a 125 / 150 %
         win.geometry(f"{min(px(620), work_w - px(20))}x{min(px(560), work_h - px(70))}")   # cadre et titre en plus
         win.protocol("WM_DELETE_WINDOW", lambda: self._close("report_window"))
-        intro = ("Optional and voluntary. Nothing is sent by 1Screen Convert: copy the text below, then open the "
-                 "public report form in your browser and paste it. No ROM, save, file path or personal data is "
-                 "included. Your report stays unverified until a maintainer reproduces it.")
+        intro = ("Optional and voluntary. Nothing is sent by 1Screen Convert: copy the text below, open the public "
+                 "report form in your own browser (address below) and paste it. No ROM, save, file path or personal "
+                 "data is included. Your report stays unverified until a maintainer reproduces it.")
         tk.Label(win, text=intro, font=self.f["small"], fg=COL["ink2"], bg=COL["card"], justify="left",
                  wraplength=px(580)).pack(fill="x", padx=px(20), pady=(px(16), px(8)))
         row = tk.Frame(win, bg=COL["card"])
@@ -892,18 +892,18 @@ class RomConvertView:
         txt.configure(state="disabled")
         txt.pack(fill="both", expand=True, padx=px(20))
 
-        def copy():
+        def copy(value, note):
             self.root.clipboard_clear()
-            self.root.clipboard_append(text)
-            copied.configure(text="Copied.")
+            self.root.clipboard_append(value)
+            copied.configure(text=note)
 
-        def open_form():
-            import webbrowser
-            webbrowser.open(community.ISSUE_FORM_URL)                     # page publique, aucune donnee dans l'adresse
-
-        tk.Button(row, text="Copy text", command=copy, font=self.f["btn"]).pack(side="left")
-        tk.Button(row, text="Open the report form", command=open_form, font=self.f["btn"]).pack(side="left",
-                                                                                               padx=px(10))
+        # l'application n'ouvre ni navigateur ni reseau (tests/app/test_service.py) : l'adresse est copiee
+        tk.Label(win, text=community.ISSUE_FORM_URL, font=self.f["small"], fg=COL["cyan_ink"], bg=COL["card"],
+                 anchor="w").pack(side="bottom", fill="x", padx=px(20))
+        tk.Button(row, text="Copy text", command=lambda: copy(text, "Text copied."),
+                  font=self.f["btn"]).pack(side="left")
+        tk.Button(row, text="Copy form link", command=lambda: copy(community.ISSUE_FORM_URL, "Link copied."),
+                  font=self.f["btn"]).pack(side="left", padx=px(10))
         tk.Button(row, text="Close", command=lambda: self._close("report_window"),
                   font=self.f["btn"]).pack(side="right")
         copied = tk.Label(row, text="", font=self.f["small"], fg=COL["ink3"], bg=COL["card"])
@@ -923,8 +923,8 @@ class RomConvertView:
                                "Other DS games built with the Nintendo SDK: L+R screen swap; automatic swap where "
                                "recognised (Platinum, Black, Black 2...), experimental battle interface on some.",
                                "An unrecognised or unsafe ROM is refused, without modification.",
-                               "Report compatibility (left menu): prepares a voluntary report; nothing is sent "
-                               "automatically."]),
+                               "Report compatibility (left menu): prepares a voluntary report to paste in the "
+                               "public form; nothing is sent by the application."]),
             ("Licence and credits", ["GPL-3.0-or-later (1Screen Convert, Rob.nvr).",
                                      "1ScreenHGSS (MIT licence): base of the single-screen conversion.",
                                      "ndspy 4.2.0 (GPL-3.0-or-later): reading and writing DS ROMs.",
