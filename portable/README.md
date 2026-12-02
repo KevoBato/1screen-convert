@@ -12,10 +12,16 @@ file is never modified: the result is a new file. (Guide en français : `LISEZMO
 |---|---|---|
 | Verified | Pokémon HeartGold (French), one exact dump; SoulSilver (French), experimental | Everything on the top screen, GBA-style menus, 2×2 battle menu |
 | One-screen (`1screenhgss-generic`) | HeartGold / SoulSilver in any language, and romhacks built on them | Menus and battles on the top screen (1ScreenHGSS), experimental |
-| L+R swap (`lr-swap`) | Any other DS game: Platinum, Black, Black 2, romhacks, non-Pokémon games | L+R shows the other screen; Platinum, Black/White, Black 2/White 2: battle menus come to the top by themselves (Black / Black 2: bag and party too). Experimental |
+| L+R swap (`lr-swap`) | Any other DS game: Platinum, Black, Black 2, romhacks, non-Pokémon games | L+R shows the other screen. Platinum: battle bar on the top screen (commands, moves, hold **Y** for details). Black/White, Black 2/White 2: battle menu and move bar on the top screen; bag, party and X menu come to the top. Experimental |
 
-The app picks the best level automatically. Experimental outputs need the confirmation box. Output details for the
-verified games: `COMPATIBILITE.md` (French). Unreadable files and already converted ROMs are refused.
+The app picks the best level automatically. Experimental outputs need the confirmation box. Unreadable files and
+already converted ROMs are refused. Output details for the verified games: `COMPATIBILITE.md` (French).
+
+What was really checked (melonDS 1.1): Platinum battle bar in **wild battles only** (trainer and double battles,
+switching, fainting not tested); Black / Black 2 single battles, and double battles on Black 2; **triple and
+rotation battles not validated** (code-tested only); **romhacks checked to start only**. Any other game, or a game
+whose battle data is not confirmed (other languages, modified hacks), gets the **plain L+R swap** only. Full table:
+`COMPATIBILITY.md` in the GitHub repository.
 
 ## Requirements
 

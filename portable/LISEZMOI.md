@@ -18,7 +18,9 @@ Le détail, sortie par sortie, est dans **`COMPATIBILITE.md`**.
 | Voie | Fichiers | Résultat |
 |---|---|---|
 | `1screenhgss-generic` | HeartGold / SoulSilver dans toute langue, et romhacks qui gardent leur code de menus et de combat | menus, combats et questions sur l'écran du haut (transformation 1ScreenHGSS) |
-| `lr-swap` | tout autre jeu DS du SDK Nintendo : Platine, Noire/Blanche, Noire 2/Blanche 2, romhacks, jeux non Pokémon | **L+R** montre l'autre écran. **Platine, Noire/Blanche, Noire 2/Blanche 2** : en combat, les écrans de commande, d'attaques, de sac et d'équipe viennent **seuls** en haut (L+R inverse toujours) ; Noire/Noire 2 : hors combat aussi, le sac et l'équipe s'affichent en haut (le menu X reste en bas : L+R) |
+| `lr-swap` | tout autre jeu DS du SDK Nintendo : Platine, Noire/Blanche, Noire 2/Blanche 2, romhacks, jeux non Pokémon | **L+R** montre l'autre écran. **Platine** : en combat, barre sur l'écran du haut (commandes, attaques, **Y** maintenu pour les détails) ; sac, équipe et cible en plein écran. **Noire/Blanche, Noire 2/Blanche 2** : menu de combat et barre des attaques sur l'écran du haut ; sac, équipe, menu X et écran de sauvegarde viennent en haut |
+
+Ce qui a vraiment été vérifié (melonDS 1.1) : barre Platine en **combats sauvages seulement** (dresseur, double, changement de Pokémon, K.O. non testés) ; Noire / Noire 2 en combat simple, et en double sur Noire 2 ; **combats triples et rotatifs non validés** (testés par le code seulement) ; **romhacks vérifiés au démarrage seulement**. Tout autre jeu, ou un jeu dont les données de combat ne sont pas confirmées (autres langues, hacks modifiés), reçoit **seulement l'échange L+R**. Tableau complet : `COMPATIBILITY.md` sur le dépôt GitHub.
 
 Sans référence pour votre fichier exact, le moteur le convertit deux fois et vérifie que les deux résultats sont identiques. Les fichiers illisibles et les ROM déjà converties sont refusés, avec une explication.
 

@@ -162,8 +162,9 @@ def _compatibility(engine: pathlib.Path) -> str:
     finally:
         sys.path.remove(str(engine))
     lines = ["# 1Screen Convert : compatibilite (generee depuis le catalogue livre)", "",
-             "Seul un dump d'origine EXACT, reconnu par son empreinte SHA-256, est converti. Tout autre fichier est",
-             "refuse avec une explication. Aucune sortie n'est une validation globale du produit.", ""]
+             "Ce fichier liste les profils VERIFIES (niveau 1) : un dump d'origine EXACT, reconnu par son empreinte",
+             "SHA-256. Les autres ROM DS passent par la voie generique experimentale (1screenhgss-generic ou lr-swap,",
+             "voir LISEZMOI.md / README.md). Aucune sortie n'est une validation globale du produit.", ""]
     for entry in catalog:
         lines += [f"## {entry['jeu']} ({entry['code']})", "",
                   f"- Profil : `{entry['profil']}` ; adaptateur : `{entry['adaptateur']}`",
