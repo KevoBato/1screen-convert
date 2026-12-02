@@ -18,7 +18,7 @@ from .. import resources, ui, vendor
 from ..errors import EngineFailure, Refusal
 import hashlib
 
-from . import AdapterOutput, hgss_code, hgss_resident, hgss_resources, hgss_spec
+from . import AdapterOutput, hgss_code, hgss_movebar, hgss_resident, hgss_resources, hgss_spec
 from .spec import StageTrace
 
 NAME = hgss_spec.NAME
@@ -110,7 +110,13 @@ class Hgss1ScreenAdapter:
                               "Un correctif de code exige sa couche visuelle.")
             versions["code_patch_set"] = code_patch_set
         resident_patch_set = transform.get("resident_patch_set")
-        if resident_patch_set is not None:
+        if resident_patch_set in hgss_movebar.PATCH_SETS:
+            try:
+                hgss_movebar.check_options(transform, hgss_movebar.PATCH_SETS[resident_patch_set])
+            except hgss_movebar.MoveBarError as exc:
+                raise Refusal(exc.code, exc.message) from exc
+            versions["resident_patch_set"] = resident_patch_set
+        elif resident_patch_set is not None:
             chosen = hgss_resident.PATCH_SETS.get(resident_patch_set)
             if chosen is None:
                 raise Refusal("PROFILE_OPTION_INVALID",
@@ -174,6 +180,15 @@ class Hgss1ScreenAdapter:
         name = transform.get("resident_patch_set")
         if name is None:
             return out
+        if name in hgss_movebar.PATCH_SETS:                  # barre des attaques (RAM, construite depuis la ROM)
+            try:
+                patched = hgss_movebar.apply(out, hgss_movebar.PATCH_SETS[name])
+            except hgss_movebar.MoveBarError as exc:
+                raise Refusal(exc.code, exc.message) from exc
+            except (ValueError, KeyError, IndexError, struct.error) as exc:
+                raise EngineFailure("ADAPTER_FAILED", f"Barre des attaques : {type(exc).__name__}.") from exc
+            log(f"  Move bar : {name}, top of the main arena, main loop and IRQ handler hooked")
+            return patched
         chosen = hgss_resident.PATCH_SETS.get(name)
         if chosen is None:
             raise EngineFailure("ADAPTER_FAILED", f"Correctif resident inconnu : {name!r}.")

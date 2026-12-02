@@ -98,7 +98,8 @@ def classify(sprites):
     used = {s.i for s in cursor}
     if badges:
         cells = []
-        for b in sorted(badges, key=lambda s: (s.y, s.x)):
+        # rangee arrondie a 32 px : HeartGold place la colonne de droite 1 px plus haut que celle de gauche
+        for b in sorted(badges, key=lambda s: ((s.y + 8) // 32, s.x)):
             half = 0 if b.x < 128 else 128
             names = [s for s in sprites if s.y == b.y - 16 and half <= s.x < half + 128 and s.i not in used
                      and s.prio == 0]

@@ -343,7 +343,7 @@ class G_HeartGold(unittest.TestCase):
     def test_heartgold_variants_and_default_are_unchanged(self):
         reg = Registry.load()
         hg = [v.id for v in reg.variants if v.profile == "IPKF-f0901656"]
-        self.assertEqual(hg, [f"crossover-x{i}" for i in range(1, 9)])
+        self.assertEqual(hg, [f"crossover-x{i}" for i in range(1, 10)])
         self.assertEqual(reg.profiles[0].default_variant, "crossover-x7")
 
 

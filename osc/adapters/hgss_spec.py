@@ -56,10 +56,10 @@ def find_payload(arm9: bytes) -> int | None:
 
 def catalog() -> dict:
     from .. import ui
-    from . import hgss_code, hgss_resident, hgss_resources
+    from . import hgss_code, hgss_movebar, hgss_resident, hgss_resources
     return {"ui_layer": frozenset(ui.LAYERS), "resource_set": frozenset(hgss_resources.RESOURCE_SETS),
             "code_patch_set": frozenset(hgss_code.PATCH_SETS),
-            "resident_patch_set": frozenset(hgss_resident.PATCH_SETS)}
+            "resident_patch_set": frozenset(hgss_resident.PATCH_SETS) | frozenset(hgss_movebar.PATCH_SETS)}
 
 
 def residents() -> tuple:
@@ -71,7 +71,7 @@ def residents() -> tuple:
 def rules(contract) -> list[str]:
     """Regle propre : un correctif resident exige exactement les options de sa base, cette base est
     une sortie exacte du profil, et son empreinte de resultat est celle de la variante."""
-    from . import hgss_resident
+    from . import hgss_movebar, hgss_resident
     bad = []
     for output in contract.outputs:
         t = dict(output.transform)
@@ -79,7 +79,8 @@ def rules(contract) -> list[str]:
             bad.append(f"{output.name} : un correctif de code exige sa couche visuelle")
         if output.kind != "variante" or "resident_patch_set" not in t:
             continue
-        chosen = hgss_resident.PATCH_SETS.get(t["resident_patch_set"])
+        chosen = (hgss_resident.PATCH_SETS.get(t["resident_patch_set"])
+                  or hgss_movebar.PATCH_SETS.get(t["resident_patch_set"]))
         if chosen is None:
             continue
         required = dict(chosen.requires)
@@ -107,7 +108,8 @@ SPEC = AdapterSpec(
         mechanism="POWCNT1 bit 15, ecrit par le hook 1ScreenHGSS v36 (OneScreen_SetSwap) et par le jeu",
         manual="accord L+R (hook amont, OneScreen_ReadKeys)",
         contexts=("routage par application (amont)", "combat (amont)", "evolution (amont)",
-                  "appels du Pokegear (x8, experimental)")),
+                  "appels du Pokegear (x8, experimental)",
+                  "page des attaques : barre sur l'ecran du haut (x9, experimental)")),
     inputs=InputPolicy(physical="boutons natifs ; L et R ensemble reserves a la bascule",
                        touch="ecrans au stylet non couverts (Ruines d'Alpha, Pokeathlon, signature)"),
     base_output_name=BASE_OUTPUT_NAME,
