@@ -17,7 +17,7 @@ from tests.multi import armsim
 
 X7 = os.environ.get("OSC_HG_X7", "")                    # sortie x7 a558ec7e (privee, labo)
 DUMPS = os.environ.get("OSC_HG_DUMPS", "")              # hg-att.ram / .vram / .pal (prives, labo)
-X9_SHA = "0c86bb84385a8473dfe4a1a1cf00f3a79260c147de97b7993a691d8840fa05ed"
+X9_SHA = "8543d7315640244ddabec160b8cf968346a2fa5b12924a7ce3e09f67df5730e3"
 ARENA_LO_SEEN = 0x023C0130                              # bas de l'arene principale releve en combat (x7)
 
 
@@ -287,7 +287,7 @@ class RealDump(unittest.TestCase):
 
 
 SS_OUT = os.environ.get("OSC_SS_OUT", "")             # sortie SoulSilver 13faa035 (privee, labo)
-SS_BAR_SHA = "1cc4ed04845428510cd92aa6f441fab96a3e619c7bab4280f3dcec37fb180942"
+SS_BAR_SHA = "791fbc21795f1556f5c5ef6b525831e5e72031231366088d33d88b00a964a69f"
 
 
 class SoulSilverOption(unittest.TestCase):

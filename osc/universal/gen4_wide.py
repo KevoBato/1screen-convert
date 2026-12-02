@@ -1945,8 +1945,8 @@ CANCELINK: .word {_bytes_words(cancel_ink)}
         .align 4
 PILLPOS: .word {pills}
 PILLRECT: .word {pill_rects}
-PPRECT: .word {ab.BOX[0] + 2}, {ab.Y0 + 22}, {ab.BOX[2] - 4}, 18
-CANCELRECT: .word {ab.BOX[0] + 2}, {ab.Y0 + ab.BOX[1] + 2}, {ab.BOX[2] - 4}, {ab.BOX[3] - 4}
+PPRECT: .word {g.PP_RECT[0]}, {g.PP_RECT[1]}, {g.PP_RECT[2]}, {g.PP_RECT[3]}
+CANCELRECT: .word {g.CANCEL_RECT[0]}, {g.CANCEL_RECT[1]}, {g.CANCEL_RECT[2]}, {g.CANCEL_RECT[3]}
 BADGESLOT: .word {badge_slots}
 STATE:  .word 0x300, 0, 1, 0
 G_MODE: .word 0

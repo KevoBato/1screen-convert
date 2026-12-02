@@ -38,7 +38,7 @@ SHIPPED_OUTPUTS = {
     "crossover-x6": "f9bfda49d517190a4af9527069f303ef1aca0638eb7471510d2ab91213211345",
     "crossover-x7": X7,
     "crossover-x8": "0ca8aed6b8c3c6f38e26575a03769a23a0b7da64f375cdbac82ea7df324043e8",
-    "crossover-x9": "0c86bb84385a8473dfe4a1a1cf00f3a79260c147de97b7993a691d8840fa05ed",
+    "crossover-x9": "8543d7315640244ddabec160b8cf968346a2fa5b12924a7ce3e09f67df5730e3",
 }
 
 

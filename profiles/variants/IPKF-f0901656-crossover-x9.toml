@@ -31,7 +31,7 @@ resident_patch_set = "gen4-move-bar"
 
 [output]
 size = 127583432
-sha256 = "0c86bb84385a8473dfe4a1a1cf00f3a79260c147de97b7993a691d8840fa05ed"
+sha256 = "8543d7315640244ddabec160b8cf968346a2fa5b12924a7ce3e09f67df5730e3"
 
 [ui]
 layer = "osc-gba-compact-grid"
