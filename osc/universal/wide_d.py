@@ -24,7 +24,7 @@ Sur Noire :
   * page des attaques (BG0 du bas defile de 256) : barre des attaques (C13, attack_bar.py) sur BG2 du haut,
     rangees 16-23, sans echange : noms et PP recopies de la fenetre bitmap de BG2 du bas, badges de type
     (sprites 32 x 16) et curseur (sprite 4) lus dans l'OAM du bas, pastilles colorees par la couleur du badge,
-    BG1 du haut cache, palettes 10-15 reecrites en VCount (ligne 40) ; Y maintenue (Etat 2) : panneau de details
+    BG1 du haut cache, palettes 10-15 reecrites en VCount (ligne 40) ; L maintenue (Etat 2) : panneau de details
     de l'attaque choisie (rangees 6-15 ; id lu dans le Pokemon actif, textes et police du jeu tires de la ROM
     a la conversion, details.py, places a la fin d'un overlay de combat) ; fenetre bitmap non reconnue : echange
     plein ecran comme avant, l'invite repassant sur une ligne (carte de BG1 seulement) ;
@@ -103,7 +103,9 @@ B2W2 = Variant(
     (-0x770, 0x350, 0x10, 8, 0x104, 14), 170, (12, 27, 167, 168, 169, 170, 285, 286), (402, 403, 401, 23, 24),
     (35, 79))
 VARIANTS = {"Black/White": BW, "Black 2/White 2": B2W2}
-KEY_Y = 0x800                              # touche des details (Y : L peut valoir A dans les options du jeu)
+KEY_R, KEY_L, KEY_Y = 0x100, 0x200, 0x800
+KEY_DETAILS = KEY_L                        # L maintenue (languette « L Info ») -> details ; L est retiree au jeu
+                                           # tant que la barre est affichee (L=A des options n'agit pas) ; L+R = echange
 PANEL_TILE0 = 384                          # tuiles du panneau de details : 0x0601B000
 
 
@@ -762,7 +764,7 @@ us_word:
         bx lr
 
 @ remappage de la croix en page de commandes : r1 = touches (entree / sortie) ; garde r2-r12 sauf r0 ;
-@ les touches sont gardees pour le programme (Y = details) et Y est retiree au jeu pendant la barre des attaques
+@ les touches sont gardees pour le programme (L = details) et L est retiree au jeu pendant la barre des attaques
 remap_core:
         push {{r2, r3, lr}}
         ldr r2, =KEYS
@@ -770,7 +772,7 @@ remap_core:
         ldr r2, =ABSTATE
         ldr r2, [r2]
         cmp r2, #0
-        bicne r1, r1, #{KEY_Y:#x}
+        bicne r1, r1, #{KEY_DETAILS:#x}
         ldr r2, =MSTATE
         ldr r2, [r2, #4]
         cmp r2, #0
@@ -1647,7 +1649,7 @@ CATTAB: .word {", ".join(hex(f | d << 16) for f, d in ab.CATEGORY)}"""
 
 
 def _det_code(spec: WideD) -> str:
-    """Etat 2 (Y maintenue) : panneau de details de l'attaque choisie, rendu dans la police du jeu a partir du
+    """Etat 2 (L maintenue) : panneau de details de l'attaque choisie, rendu dans la police du jeu a partir du
     bloc details.py (fin de l'overlay hote, en RAM pendant le combat)."""
     from . import attack_bar as ab
     _rel, a, client, actor, moves_off, stride = spec.variant.moves
@@ -1759,14 +1761,16 @@ amt_out:
         pop {{r4-r8, lr}}
         bx lr
 
-@ Etat 2 : Y maintenue -> panneau de details au-dessus de la barre (rangees 6-15) ; garde r4-r11
+@ Etat 2 : L maintenue (sans R : L+R est l'echange d'ecrans) -> panneau de details au-dessus de la barre
+@ (rangees 6-15) ; garde r4-r11
 det_step:
         push {{r4-r11, lr}}
         ldr r11, =DSTATE
         ldr r0, =KEYS
         ldr r0, [r0]
-        tst r0, #{KEY_Y:#x}
-        beq ds_hide
+        and r0, r0, #{KEY_DETAILS | KEY_R:#x}
+        cmp r0, #{KEY_DETAILS:#x}
+        bne ds_hide
         ldr r10, ={spec.details:#x}
         ldr r0, [r10]
         ldr r1, =0x4443534F

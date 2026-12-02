@@ -129,8 +129,7 @@ def roles():
     key = rounded(kx, ky, 10, 9, 1)
     put(key, I_KEY)
     put(edge(key), I_LIGHT)
-    put({(kx + 2, ky + 2), (kx + 6, ky + 2), (kx + 3, ky + 3), (kx + 5, ky + 3)}
-        | {(kx + 4, ky + j) for j in range(4, 7)}, I_WHITE)             # touche « Y »
+    put({(kx + 3, ky + j) for j in range(2, 7)} | {(kx + i, ky + 6) for i in range(4, 7)}, I_WHITE)   # « L »
     body = {(kx + 13 + i, ky + 1 + j) for j, row in enumerate(INFO) for i, ch in enumerate(row) if ch == "#"}
     put({(x + dx, y + dy) for x, y in body for dx, dy in ((1, 0), (0, 1), (1, 1))} - body, I_DARK)
     put(body, I_WHITE)
@@ -194,7 +193,7 @@ def box_slots():
 
 
 # ------------------------------------------------------------------------------------------------ details
-# Etat 2 (Y maintenue) : panneau au-dessus de la languette, rangees 5-15 (y 40-127), 352 cases a tuiles uniques.
+# Etat 2 (L maintenue) : panneau au-dessus de la languette, rangees 5-15 (y 40-127), 352 cases a tuiles uniques.
 # Dessin (retour utilisateur 2026-12-01, reference envoyee) : contour a la couleur du type de l'attaque, nom en
 # haut a gauche, badge et icone de categorie en haut a droite, deux cases POUVOIR / PRECISION (libelle gris,
 # valeur blanche alignee a droite, jauge fine a la couleur du type), description.

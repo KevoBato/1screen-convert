@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Rob.nvr
-"""Donnees du panneau de details de la barre des attaques (C13, Etat 2 : Y maintenue), tirees A LA CONVERSION
+"""Donnees du panneau de details de la barre des attaques (C13, Etat 2 : L maintenue), tirees A LA CONVERSION
 de la ROM elle-meme : police du jeu (a/0/2/3), noms et descriptions des attaques et libelles (a/0/0/2),
 categorie / puissance / precision (a/0/2/1). La langue et les romhacks suivent donc la ROM.
 
