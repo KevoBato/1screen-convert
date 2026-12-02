@@ -27,6 +27,7 @@ from .romconvert_model import APP_TITLE, GROUPS, build
 
 POLL_MS = 100
 MIN_W, MIN_H = 1180, 700        # surface logique minimale de la maquette (px a 100 %)
+MIN_H_SCROLL = 620              # hauteur logique minimale quand la zone des cartes defile (entete, controles visibles)
 COL = {
     "bg": "#eef2f7", "card": "#ffffff", "line": "#e3e8ef", "sunk": "#f5f7fa", "ink1": "#1f232b", "ink2": "#4a5261",
     "ink3": "#5e6675", "side": "#1f232b", "side_hover": "#2b303a", "side_ink": "#c9ced8", "side_ink3": "#aab1bd",
@@ -343,9 +344,24 @@ class RomConvertView:
             if self.cards_overflow and str(e.widget).startswith(str(zone)):
                 view.yview_scroll(-1 if e.delta > 0 else 1, "units")
 
+        def follow_focus(e):                            # Tab vers un element cache : la zone defile jusqu'a lui
+            w = e.widget
+            if not self.cards_overflow or not str(w).startswith(str(grid)):
+                return
+            top = w.winfo_rooty() - grid.winfo_rooty()
+            bottom = top + w.winfo_height()
+            total = max(1, grid.winfo_height())
+            first, last = view.yview()
+            if top < first * total:
+                view.yview_moveto(max(0.0, (top - self.px(8)) / total))
+            elif bottom > last * total:
+                view.yview_moveto(min(1.0, (bottom + self.px(8) - view.winfo_height()) / total))
+
         view.bind("<Configure>", layout)
         grid.bind("<Configure>", layout)
         self.root.bind_all("<MouseWheel>", wheel, add="+")
+        self.root.bind_all("<FocusIn>", follow_focus, add="+")
+        self._follow_focus = follow_focus
         self._cards_layout = layout
         return grid
 
@@ -493,7 +509,9 @@ class RomConvertView:
             lk = self._link(fr, link, cmd)
             lk.grid(row=0, column=2, sticky="e")
             done = self._label(fr, text="✓ Created", font="small_b", fg="mint_ink")
-            val = self._label(fr, font="body_b", wraplength=px(188))
+            val = self._label(fr, font="body_b")
+            val._font_key = "body_b"
+            self._tooltip(val)
             val.grid(row=1, column=1, columnspan=2, sticky="w")
             rows.append((lk, done, val))
             if r == 0:
@@ -502,10 +520,7 @@ class RomConvertView:
         (self.name_link, self.name_done, self.name_val) = rows[1]
         # deplacer la ligne « fichier » sous le separateur
         self.name_val.master.grid_configure(row=3)
-        self.confirm = tk.Checkbutton(body, text="Experimental output: I keep a copy of my saves",
-                                      variable=self.confirm_var, command=self.on_confirm, font=self.f["small"],
-                                      fg=COL["gold_ink"], bg=COL["card"], activebackground=COL["card"],
-                                      selectcolor=COL["card"], anchor="w", justify="left", wraplength=px(220))
+        self.confirm = self._checkbox(body, "Experimental output: I keep a copy of my saves")
         self.problem = self._label(body, font="small_b", fg="red_ink", wraplength=px(240))
         self.problem_shown = False
         self.safe = tk.Frame(body, bg=COL["cyan_soft"])
@@ -514,6 +529,88 @@ class RomConvertView:
         self.safe_text = tk.Label(self.safe, font=self.f["small"], fg=COL["ink2"], bg=COL["cyan_soft"],
                                   justify="left", anchor="w", wraplength=px(220))
         self.safe_text.grid(row=0, column=0, sticky="ew", padx=px(14), pady=px(12))
+
+    def _checkbox(self, parent, text):
+        """Case a cocher dessinee (la case native de Windows ne suit pas l'echelle) : case + libelle cliquables,
+        focus clavier (Espace / Entree), couleur ambre, libelle en gras."""
+        tk, px = self.tk, self.px
+        box = tk.Frame(parent, bg=COL["card"], takefocus=1, cursor="hand2")
+        size = px(20)
+        cv = tk.Canvas(box, width=size, height=size, bg=COL["card"], highlightthickness=0, bd=0, cursor="hand2")
+        cv.grid(row=0, column=0, sticky="nw", padx=(0, px(8)), pady=(px(1), 0))
+        lab = tk.Label(box, text=text, font=self.f["small_b"], fg=COL["gold_ink"], bg=COL["card"], anchor="w",
+                       justify="left", wraplength=px(210), cursor="hand2")
+        lab.grid(row=0, column=1, sticky="w")
+        box._focus = False
+
+        def draw(*_a):
+            cv.delete("all")
+            on = bool(self.confirm_var.get())
+            ring = COL["cyan_ink"] if box._focus else COL["gold_ink"]
+            rounded(cv, 1, 1, size - 1, size - 1, px(5), fill=COL["gold"] if on else COL["card"], outline=ring,
+                    width=px(2))
+            if on:
+                cv.create_line(px(5), px(10.5), px(8.5), px(14), px(15), px(6.5), fill=COL["ink1"], width=px(2.4),
+                               capstyle="round", joinstyle="round")
+
+        def toggle(_e=None):
+            self.confirm_var.set(not self.confirm_var.get())
+            self.on_confirm()
+            return "break"
+
+        def focus(v):
+            box._focus = v
+            draw()
+        for w in (box, cv, lab):
+            w.bind("<Button-1>", toggle)
+        box.bind("<space>", toggle)
+        box.bind("<Return>", toggle)
+        box.bind("<FocusIn>", lambda e: focus(True))
+        box.bind("<FocusOut>", lambda e: focus(False))
+        self.confirm_var.trace_add("write", draw)
+        box._draw, box._canvas, box._label = draw, cv, lab
+        draw()
+        return box
+
+    def _fit_text(self, label, text, width):
+        """Texte sur une ligne : abrege au milieu (« … ») s'il depasse `width` px ; le texte entier en infobulle."""
+        font = self.f[label._font_key]
+        shown = text
+        if font.measure(text) > width:
+            lo, hi = 4, len(text)
+            while lo < hi:                              # plus long abrege qui tient
+                mid = (lo + hi + 1) // 2
+                if font.measure(abreger_milieu(text, mid)) <= width:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            shown = abreger_milieu(text, lo)
+        label.configure(text=shown)
+        label._full = text if shown != text else None
+        return shown
+
+    def _tooltip(self, label):
+        """Infobulle simple : le texte entier quand il est abrege."""
+        tk = self.tk
+
+        def show(_e=None):
+            hide()
+            if not getattr(label, "_full", None):
+                return
+            tip = tk.Toplevel(label)
+            tip.wm_overrideredirect(True)
+            tk.Label(tip, text=label._full, font=self.f["small"], fg=COL["ink1"], bg=COL["sunk"], bd=1,
+                     relief="solid", padx=self.px(6), pady=self.px(3)).pack()
+            tip.geometry(f"+{label.winfo_rootx()}+{label.winfo_rooty() + label.winfo_height() + self.px(4)}")
+            label._tip = tip
+
+        def hide(_e=None):
+            tip = getattr(label, "_tip", None)
+            if tip is not None:
+                tip.destroy()
+                label._tip = None
+        label.bind("<Enter>", show)
+        label.bind("<Leave>", hide)
 
     def _draw_file_icon(self, cv, name):
         px, ink = self.px, COL["ink1"]
@@ -1011,8 +1108,8 @@ class RomConvertView:
         self._fill_rows(m)
         # sortie
         editable = m.output_editable
-        self.folder_val.configure(text=abreger_milieu(m.folder, 40) if m.folder else "Same folder as the ROM")
-        self.name_val.configure(text=m.filename or "—")
+        self._fit_text(self.folder_val, m.folder or "Same folder as the ROM", self.px(196))
+        self._fit_text(self.name_val, m.filename or "—", self.px(196))
         for link, done in ((self.folder_link, self.folder_done), (self.name_link, self.name_done)):
             if editable:
                 done.grid_remove()
@@ -1034,10 +1131,7 @@ class RomConvertView:
         else:
             self.problem.grid_remove()
         self.safe_text.configure(text=m.safe_note)
-        if self.compact and (m.problem or (m.needs_confirm and m.screen == "ready")):
-            self.safe.grid_remove()                    # petit ecran : l'action demandee passe avant la note
-        else:
-            self.safe.grid()
+        self.safe.grid()                               # la note reste visible a toutes les tailles
         # centre, controles, barre d'etat
         self._draw_stage()
         self.hero_n.configure(text=str(m.done))
@@ -1062,7 +1156,7 @@ class RomConvertView:
         self._keys["rows"] = key
         for wdg in self.kv.winfo_children():
             wdg.destroy()
-        rows = m.rom_rows[:1] if self.compact else m.rom_rows      # petit ecran : l'empreinte seulement
+        rows = m.rom_rows                                           # toutes les lignes, meme en compact (defilement)
         for r, (k, v) in enumerate(rows):
             tk.Frame(self.kv, bg=COL["line"], height=1).grid(row=2 * r, column=0, columnspan=2, sticky="ew")
             self._label(self.kv, text=k, font="small", fg="ink3").grid(row=2 * r + 1, column=0, sticky="w",
@@ -1117,9 +1211,10 @@ def open_path(target) -> None:
 
 
 def fit_scale(dpi_scale: float, work_w: int, work_h: int) -> float:
-    """Echelle de l'interface : celle de Windows, reduite si la maquette (MIN_W x MIN_H) ne tient pas dans la zone
-    utile, jamais sous 100 % (1366x768 a 150 % : ~1,0 ; 1920x1080 a 150 % : ~1,43)."""
-    fit = min((work_w - 16) / MIN_W, (work_h - 40) / MIN_H)
+    """Echelle de l'interface : celle de Windows, reduite si la maquette ne tient pas dans la zone utile (largeur
+    MIN_W ; hauteur MIN_H_SCROLL, la zone des cartes defilant au besoin), jamais sous 100 %.
+    1366x768 a 125 / 150 % : ~1,11 ; 1920x1080 a 150 % : 1,5."""
+    fit = min((work_w - 16) / MIN_W, (work_h - 40) / MIN_H_SCROLL)
     return max(1.0, min(dpi_scale, fit))
 
 
