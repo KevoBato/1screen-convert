@@ -123,13 +123,34 @@ def private_markers() -> tuple[str, ...]:
 
 
 def base_commit(engine: pathlib.Path = ENGINE) -> str:
-    """Commit de base lu comme fichier (aucune commande Git) ; UNKNOWN hors d'un depot."""
+    """Commit de base lu comme fichier (aucune commande Git) ; UNKNOWN hors d'un depot.
+
+    Depot classique (`.git/`) ou arbre de travail lie (`.git` = « gitdir: ... ») ; une reference est cherchee dans
+    le dossier de l'arbre, puis dans le dossier commun (`commondir`), puis dans `packed-refs`."""
     git = engine / ".git"
     try:
+        if git.is_file():
+            line = git.read_text(encoding="utf-8").strip()
+            if not line.startswith("gitdir: "):
+                return "UNKNOWN"
+            git = (engine / line[8:].strip()).resolve()
         head = (git / "HEAD").read_text(encoding="utf-8").strip()
-        if head.startswith("ref: "):
-            return (git / head[5:]).read_text(encoding="utf-8").strip()
-        return head
+        if not head.startswith("ref: "):
+            return head
+        ref = head[5:]
+        common = git
+        if (git / "commondir").is_file():
+            common = (git / (git / "commondir").read_text(encoding="utf-8").strip()).resolve()
+        for root in (git, common):
+            if (root / ref).is_file():
+                return (root / ref).read_text(encoding="utf-8").strip()
+        packed = common / "packed-refs"
+        if packed.is_file():
+            for row in packed.read_text(encoding="utf-8").splitlines():
+                parts = row.split(" ")
+                if len(parts) == 2 and parts[1] == ref:
+                    return parts[0]
+        return "UNKNOWN"
     except OSError:
         return "UNKNOWN"
 

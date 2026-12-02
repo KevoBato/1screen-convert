@@ -92,6 +92,43 @@ class Refusals(unittest.TestCase):
                 B.build(pathlib.Path(d))
 
 
+class BaseCommit(unittest.TestCase):
+    """Provenance du paquet : commit lu sans commande Git, depot classique ou arbre de travail lie."""
+
+    def _repo(self, root, sha="a" * 40, packed=False):
+        common = root / "main" / ".git"
+        (common / "refs" / "heads").mkdir(parents=True)
+        if packed:
+            (common / "packed-refs").write_text(f"# pack-refs with: peeled\n{sha} refs/heads/cand\n", encoding="utf-8")
+        else:
+            (common / "refs" / "heads" / "cand").write_text(sha + "\n", encoding="utf-8")
+        return common
+
+    def test_plain_repository(self):
+        with tempfile.TemporaryDirectory() as d:
+            common = self._repo(pathlib.Path(d))
+            (common / "HEAD").write_text("ref: refs/heads/cand\n", encoding="utf-8")
+            self.assertEqual(B.base_commit(common.parent), "a" * 40)
+
+    def test_linked_worktree_and_packed_refs(self):
+        for packed in (False, True):
+            with tempfile.TemporaryDirectory() as d:
+                root = pathlib.Path(d)
+                common = self._repo(root, "b" * 40, packed)
+                wt_git = common / "worktrees" / "cand"
+                wt_git.mkdir(parents=True)
+                (wt_git / "HEAD").write_text("ref: refs/heads/cand\n", encoding="utf-8")
+                (wt_git / "commondir").write_text("../..\n", encoding="utf-8")
+                wt = root / "wt"
+                wt.mkdir()
+                (wt / ".git").write_text(f"gitdir: {wt_git}\n", encoding="utf-8")
+                self.assertEqual(B.base_commit(wt), "b" * 40, packed)
+
+    def test_outside_a_repository(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(B.base_commit(pathlib.Path(d)), "UNKNOWN")
+
+
 class Reproducible(unittest.TestCase):
     def test_two_builds_and_two_archives_are_identical(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
