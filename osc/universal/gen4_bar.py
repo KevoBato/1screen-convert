@@ -252,9 +252,30 @@ def tab_pixels():
     return px
 
 
+# Boite blanche (badge de type + PP) elargie d'un pixel de chaque cote par rapport a celle de Noire (attack_bar.BOX) :
+# les PP du jeu font jusqu'a 51 px de large (« PP 34/35 », ombre comprise) et touchaient presque le bord (1 px de blanc
+# a gauche ; retour utilisateur 2026-12-02 « les lettres PP touchent le bord du carre blanc »). Meme centre (le badge
+# reste centre), 56 px de blanc au lieu de 54 : 2 px a gauche, 3 px a droite. Il reste 2 px de cadre a droite.
+BOX = (ab.BOX[0] - 1, ab.BOX[1], ab.BOX[2] + 2, ab.BOX[3])
+PP_RECT = (BOX[0] + 2, ab.Y0 + 22, BOX[2] - 4, 18)                 # zone de centrage des PP (marge de 1 px)
+CANCEL_RECT = (BOX[0] + 2, ab.Y0 + BOX[1] + 2, BOX[2] - 4, BOX[3] - 4)
+
+
+def box_pixels():
+    """Boite blanche elargie : fond, contour sombre, liseré du haut (comme attack_bar.roles)."""
+    bx, by, bw, bh = BOX
+    panel = ab.rounded(bx, ab.Y0 + by, bw, bh, 2)
+    px = {p: (-1, ab.I_PANEL) for p in panel}
+    px.update({p: (-1, ab.I_DARK) for p in ab.edge(panel)})
+    px.update({(x, ab.Y0 + by + 1): (-1, ab.I_RED) for x in range(bx + 3, bx + bw - 3)})
+    return px
+
+
 def moves_art():
-    """Art de la barre des attaques : barre de Noire (y >= Y0) + languette « L Info » (tab_pixels)."""
+    """Art de la barre des attaques : barre de Noire (y >= Y0), boite blanche elargie (box_pixels) + languette
+    « L Info » (tab_pixels)."""
     px = {p: v for p, v in ab.roles().items() if p[1] >= ab.Y0}
+    px.update(box_pixels())
     px.update(tab_pixels())
     return _art(px, set(ab.badge_slots()))
 
@@ -442,7 +463,7 @@ def render_moves(sprites, obj: bytes, objpal: bytes, names=None, style=None, tab
     if s is not None:
         c = cells[s]
         px, bbox = ink(c["pps"], obj, PP_INK_WHITE)
-        blit_centred(buf, px, bbox, (ab.BOX[0] + 2, ab.Y0 + 22, ab.BOX[2] - 4, 18))
+        blit_centred(buf, px, bbox, PP_RECT)
         bp = {(x - c["badge"].x, y - c["badge"].y): v for x, y, v in sprite_pixels(c["badge"], obj)}
         for k, slot in enumerate(ab.badge_slots()):
             ty, tx = divmod(k, 4)
@@ -458,7 +479,7 @@ def render_moves(sprites, obj: bytes, objpal: bytes, names=None, style=None, tab
         pals[0] = themed(pals[1])                                    # cases du badge = palette du cadre
         if sel == 4:
             px, bbox = ink(cancel_label(sprites), obj, CANCEL_INK)
-            blit_centred(buf, px, bbox, (ab.BOX[0] + 2, ab.Y0 + ab.BOX[1] + 2, ab.BOX[2] - 4, ab.BOX[3] - 4))
+            blit_centred(buf, px, bbox, CANCEL_RECT)
     hl = sel if sel is not None and sel < 4 else None                 # case mise en avant (vide comprise)
     rows = {PAL_BADGE: pals[0], PAL_FRAME: themed(pals[1])}
     for k in range(4):

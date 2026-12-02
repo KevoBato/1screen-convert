@@ -63,6 +63,55 @@ class Model(unittest.TestCase):
         self.assertEqual(w.KEY_L, 0x200)
 
 
+class PpMargin(unittest.TestCase):
+    """Retour utilisateur 2026-12-02 : « les lettres PP touchent le bord du carre blanc ». Aucun pixel des PP ne doit
+    toucher le contour de la boite blanche : au moins 1 px de blanc partout, 2 px a gauche et a droite pour tous les
+    PP du jeu (« PP 5/35 » .. « PP 40/40 », 51 px au plus, ombre comprise)."""
+
+    def box(self):
+        buf, _slots = g._base(g.moves_art())
+        outline = {p for p, v in g.box_pixels().items() if v[1] == ab.I_DARK}
+        return buf, outline
+
+    def blit(self, width, height=11):
+        buf, outline = self.box()
+        px = {(x, y): ab.I_DARK for x in range(width) for y in range(height) if (x + y) % 3}
+        px.update({(0, 0): ab.I_DARK, (width - 1, height - 1): ab.I_DARK})
+        g.blit_centred(buf, px, (0, 0, width - 1, height - 1), g.PP_RECT)
+        bx, by, bw, bh = g.BOX
+        ink = {(x, y) for x in range(bx, bx + bw) for y in range(ab.Y0 + by + 2, ab.Y0 + by + bh - 1)
+               if (x, y) not in outline and ab.nib(buf, x, y - ab.REGION_Y) == ab.I_DARK}
+        return ink, outline
+
+    def gaps(self, ink, outline):
+        rows = {y for _, y in ink}
+        left = min(min(x for x, y in ink if y == r) - max(o for o, oy in outline if oy == r and o < 224) - 1
+                   for r in rows)
+        right = min(min(o for o, oy in outline if oy == r and o > 224) - max(x for x, y in ink if y == r) - 1
+                    for r in rows)
+        return left, right
+
+    def test_no_pp_pixel_touches_the_box_outline(self):
+        for width in range(20, 54):
+            ink, outline = self.blit(width)
+            near = {(x + dx, y + dy) for x, y in ink for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+            self.assertFalse(near & outline, width)
+
+    def test_two_pixels_left_and_right_for_every_pp_width_of_the_game(self):
+        for width in range(20, 52):                                       # « PP 5/35 » .. « PP 40/40 »
+            left, right = self.gaps(*self.blit(width))
+            self.assertGreaterEqual(left, 2, width)
+            self.assertGreaterEqual(right, 2, width)
+
+    def test_box_keeps_its_centre_and_the_badge(self):
+        bx, _, bw, _ = g.BOX
+        abx, _, abw, _ = ab.BOX
+        self.assertEqual(2 * bx + bw, 2 * abx + abw)                    # meme centre : badge toujours centre
+        self.assertEqual(bw, abw + 2)
+        self.assertLessEqual(bx + bw, 253)                                # 2 px de cadre a droite
+        self.assertEqual(g.PP_RECT[2], bw - 4)
+
+
 @unittest.skipUnless(_have(), "ROM / copies Platine absentes (laboratoire prive)")
 class Platinum(unittest.TestCase):
     def machine(self):
@@ -127,6 +176,26 @@ class Platinum(unittest.TestCase):
         self.assertEqual(m.r16(0x04000304) & 0x8000, 0x8000)
         self.assertEqual(m.mem.read(m.syms["G_MODE"], 4), 3)
         self.assertFalse(any(m.vram[mp:mp + ab.PANEL_SLOTS * 2]))         # L relachee : pas de panneau
+
+    def test_real_pp_keep_two_white_pixels_from_the_outline(self):
+        m = Machine("c13/pt-att")
+        m.irq()
+        a = w.MAP_ADDR - 0x06000000 + w.ROW0 * 64
+        entries = struct.unpack("<256H", m.vram[a:a + 512])
+        outline = {p for p, v in g.box_pixels().items() if v[1] == ab.I_DARK}
+
+        def nib(x, y):
+            s = (y - ab.REGION_Y) // 8 * 32 + x // 8
+            t = entries[s] & 0x3FF
+            byte = m.vram[w.CHAR_ADDR - 0x06000000 + t * 32 + (y % 8) * 4 + (x % 8) // 2]
+            return byte >> 4 if x & 1 else byte & 15
+
+        x0, y0, rw, rh = g.PP_RECT
+        ink = {(x, y) for x in range(g.BOX[0], g.BOX[0] + g.BOX[2]) for y in range(y0, y0 + rh)
+               if (x, y) not in outline and nib(x, y) in (ab.I_DARK, ab.I_KEY)}
+        self.assertTrue(ink)
+        self.assertGreaterEqual(min(x for x, _ in ink), g.BOX[0] + 3)      # 2 px de blanc a gauche
+        self.assertLessEqual(max(x for x, _ in ink), g.BOX[0] + g.BOX[2] - 4)  # 2 px a droite
 
     def test_tab_is_drawn_and_shielded_on_the_move_page(self):
         m = Machine("c13/pt-att")
