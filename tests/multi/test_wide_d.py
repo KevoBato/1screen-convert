@@ -845,8 +845,9 @@ class PPMargin(unittest.TestCase):
         self.assertEqual(near, [], label)
 
     def test_pp_text_keeps_two_pixels_from_the_box_outline(self):
-        widths = {"PP 40/40 (le plus large)": range(53, 105), "a gauche, etroit": range(53, 85),
-                  "a droite, etroit": range(73, 105), "debordant (pire cas)": range(40, 128)}
+        widths = {"Noire, PP 40/40": range(52, 105), "Noire 2, PP 40/40": range(53, 105),
+                  "a gauche, etroit": range(52, 85), "a droite, etroit": range(73, 105),
+                  "debordant (pire cas)": range(40, 128)}
         for label, cols in widths.items():
             for sel in (0, 3):
                 m = Machine(page_scroll=256)
@@ -855,12 +856,19 @@ class PPMargin(unittest.TestCase):
                 m.irq()
                 self.assertEqual(bar_tiles(m), attack_bar.render(bitmap, badges, sel)[0], label)   # ARM = modele
                 self.check(bar_tiles(m), f"{label}, attaque {sel}")
+                if "pire" not in label:                       # texte reel du jeu (x 52-104, rangees 28-38) : rien rogne
+                    dx0, dy0 = attack_bar.PP_DST[0] - 52, attack_bar.PP_DST[1] - 26
+                    for x in cols:
+                        for y in range(28, 39):
+                            want = attack_bar.I_WHITE if (x + y) & 1 == 0 else attack_bar.I_DARK
+                            self.assertEqual(region_pixel(bar_tiles(m), dx0 + x, dy0 + y), want, (label, x, y))
 
-    def test_box_is_one_pixel_wider_on_each_side_and_the_badge_does_not_move(self):
-        self.assertEqual(attack_bar.BOX_G5, (attack_bar.BOX[0] - 1, attack_bar.BOX[1], attack_bar.BOX[2] + 2,
+    def test_box_is_wider_and_the_badge_does_not_move(self):
+        self.assertEqual(attack_bar.BOX_G5, (attack_bar.BOX[0] - 2, attack_bar.BOX[1], attack_bar.BOX[2] + 3,
                                              attack_bar.BOX[3]))
         self.assertEqual(attack_bar.BADGE, (208, 152))
-        self.assertEqual(attack_bar.PP_DST, (198, 169, 52, 15))
+        self.assertEqual(attack_bar.PP_DST, (197, 169, 53, 15))
+        self.assertEqual(attack_bar.blits()[4][:2], (52, 26))                       # tout le texte du jeu recopie
 
 
 if __name__ == "__main__":
