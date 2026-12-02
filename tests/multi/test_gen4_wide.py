@@ -343,3 +343,69 @@ class DetailsData(unittest.TestCase):
     def test_vcount_before_panel(self):
         from osc.universal import attack_bar as ab
         self.assertLess(w.VCOUNT_LINE, ab.PANEL[1])
+
+
+# deplacements natifs du curseur de la page de commandes de Platine, releves en jeu (PT-G4-1/2, curseur du bas) ;
+# grille affichee : 0 ATTAQUE (haut gauche), 1 SAC (haut droite), 2 POKeMON (bas gauche), 3 FUITE (bas droite)
+NATIVE = {0: {g.LEFT: 1, g.RIGHT: 2, g.DOWN: 2}, 1: {g.UP: 0, g.RIGHT: 3}, 3: {g.LEFT: 1, g.RIGHT: 2, g.UP: 0},
+          2: {g.LEFT: 3, g.UP: 0}}
+GRID = {0: {g.RIGHT: 1, g.DOWN: 2}, 1: {g.LEFT: 0, g.DOWN: 3}, 2: {g.UP: 0, g.RIGHT: 3}, 3: {g.UP: 1, g.LEFT: 2}}
+
+
+class Navigation(unittest.TestCase):
+    def test_remap_reaches_the_grid_neighbour_with_native_moves(self):
+        for sel in range(4):
+            for d in (g.RIGHT, g.LEFT, g.UP, g.DOWN):
+                sent = g.remap_keys(sel, d)
+                got = NATIVE[sel].get(sent, sel) if sent else sel
+                self.assertEqual(got, GRID[sel].get(d, sel), (sel, d, sent))
+
+
+@unittest.skipUnless(_have(), "ROM / copies Platine absentes (laboratoire prive)")
+class MoreReal(unittest.TestCase):
+    def test_cedilla_name_bottom_shadow_row(self):
+        from osc.universal import attack_bar as ab
+        m = Machine("c13/pt-att")
+        c = setup_rom()
+        lay = w.layout_of(m.spec)
+        e = next(e for e in c["table"].values() if e.name == "Façade")
+        n = m.mem.read(lay.ntab, 4)
+        k = sorted(c["table"]).index(e.hash)
+        off = m.mem.read(lay.ntab + 4 + 12 * k + 4, 2)
+        a = lay.scratch - 0x02000000
+        m.ram[a:a + 256 * 32] = bytes(256 * 32)
+        cpu = armsim.Cpu(m.mem)
+        cpu.r[13], cpu.r[14], cpu.r[0], cpu.r[1] = 0x02300000, 0x02000004, 0, lay.ntab + 4 + 12 * n + off
+        cpu.run(m.syms["draw_osc"], 0x02000004)
+        want = bytearray(256 * 32)
+        x0, py0 = ab.PILLS[0]
+        self.assertTrue(g.draw_name(want, e.name, (x0, ab.Y0 + py0, ab.PW, ab.PH)))
+        self.assertEqual(bytes(m.ram[a:a + 256 * 32]), bytes(want))
+
+    def test_key_hook_records_held_keys(self):
+        import dataclasses
+        stub = 0x02380000
+        spec = dataclasses.replace(setup_rom()["spec"], key_orig=stub)
+        m = Machine("c13/pt-att", spec=spec)
+        m.w32(stub, 0xE12FFF1E)
+        gsys = 0x021BF85C
+        m.w32(gsys + 0x44, 0x800)
+        cpu = armsim.Cpu(m.mem)
+        cpu.r[13], cpu.r[14], cpu.r[1] = 0x02300000, 0x02000004, gsys
+        cpu.run(m.syms["key_hook"], 0x02000004)
+        self.assertEqual(m.mem.read(m.syms["G_KEYS"], 4), 0x800)
+
+    def test_panel_erased_when_page_changes(self):
+        from osc.universal import attack_bar as ab
+        m = Machine("c13/pt-att")
+        m.w32(m.syms["G_KEYS"], 0x800)
+        m.irq()
+        mp = w.MAP_ADDR - 0x06000000 + ab.PANEL_ROW0 * 64
+        self.assertTrue(any(m.vram[mp:mp + ab.PANEL_SLOTS * 2]))
+        cmd_pal = pathlib.Path(f"{DUMPS}/c2/pt-cmd.pal").read_bytes()
+        cmd_vram = pathlib.Path(f"{DUMPS}/c2/pt-cmd.vram").read_bytes()
+        m.oam[:] = cmd_pal[0x800:0x1000]                                 # le bas passe a la page de commandes
+        m.obj[:] = cmd_vram[640 * 1024:656 * 1024]
+        m.irq()
+        self.assertFalse(any(m.vram[mp:mp + ab.PANEL_SLOTS * 2]))
+        self.assertEqual(m.mem.read(m.syms["DSTATE"], 4), 0)
