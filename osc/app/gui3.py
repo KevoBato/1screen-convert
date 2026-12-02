@@ -140,8 +140,26 @@ class RomConvertView:
                 cv.itemconfigure(win, width=inner_w, height=max(1, h - 2 * cv._pad))
         cv.bind("<Configure>", redraw)
         if fit:
-            body.bind("<Configure>", lambda e: cv.configure(height=body.winfo_reqheight() + 2 * cv._pad))
+            def grow(_e=None):
+                cv.configure(height=body.winfo_reqheight() + 2 * cv._pad)
+                self._relayout_cards()                  # la zone des cartes suit (barre de defilement)
+            body.bind("<Configure>", grow)
         return cv, body
+
+    def card_need(self, cv) -> int:
+        """Hauteur dont une carte a besoin pour tout montrer : corps demande + marges (pas la hauteur du Canvas)."""
+        body = getattr(cv, "_body", None)
+        return cv.winfo_reqheight() if body is None else body.winfo_reqheight() + 2 * cv._pad
+
+    def _relayout_cards(self):
+        if getattr(self, "_cards_layout", None) is None or getattr(self, "_relayout_pending", False):
+            return
+        self._relayout_pending = True
+
+        def run():
+            self._relayout_pending = False
+            self._cards_layout()
+        self.root.after_idle(run)
 
     def _badge(self, parent, bg="card"):
         cv = self.tk.Canvas(parent, bg=COL[bg], highlightthickness=0, bd=0, height=self.px(26), width=self.px(60))
@@ -317,28 +335,39 @@ class RomConvertView:
         zone.grid_rowconfigure(0, weight=1)
         view = tk.Canvas(zone, bg=COL["bg"], highlightthickness=0, bd=0)
         view.grid(row=0, column=0, sticky="nsew")
-        bar = tk.Scrollbar(zone, orient="vertical", command=view.yview)
-        view.configure(yscrollcommand=bar.set)
+        bar = self._scrollbar(zone, view)
+        edge = tk.Frame(zone, bg=blend(COL["line"], COL["ink3"], 0.45), height=max(1, self.px(2)))   # liseré : suite plus bas
+
+        def on_scroll(first, last):
+            bar._set(float(first), float(last))
+            if self.cards_overflow and float(last) < 0.999:
+                edge.place(in_=view, relx=0, rely=1.0, relwidth=1.0, anchor="sw")
+                edge.lift()
+            else:
+                edge.place_forget()
+        view.configure(yscrollcommand=on_scroll)
         grid = tk.Frame(view, bg=COL["bg"])
         win = view.create_window(0, 0, window=grid, anchor="nw")
-        self.cards_view, self.cards_bar, self.cards_overflow = view, bar, False
+        self.cards_view, self.cards_bar, self.cards_overflow, self.cards_edge = view, bar, False, edge
 
         def layout(_e=None):
             vw, vh = view.winfo_width(), view.winfo_height()
             if vw < 4 or vh < 4:
                 return
-            need = max([grid.winfo_reqheight()] + [c.winfo_reqheight() for c in grid.winfo_children()
-                                                   if c.winfo_class() == "Canvas"])
+            cards = [c for c in grid.winfo_children() if c.winfo_class() == "Canvas"]
+            need = max([grid.winfo_reqheight()] + [self.card_need(c) for c in cards])
+            self.cards_need = need
             over = need > vh + 1
             view.itemconfigure(win, width=vw, height=max(vh, need))
             view.configure(scrollregion=(0, 0, vw, max(vh, need)))
             if over != self.cards_overflow:
                 self.cards_overflow = over
                 if over:
-                    bar.grid(row=0, column=1, sticky="ns", padx=(self.px(4), 0))
+                    bar.grid(row=0, column=1, sticky="ns", padx=(self.px(6), 0))
                 else:
                     bar.grid_remove()
                     view.yview_moveto(0)
+            on_scroll(*view.yview())
 
         def wheel(e):                                   # molette sur la zone des cartes seulement
             if self.cards_overflow and str(e.widget).startswith(str(zone)):
@@ -364,6 +393,47 @@ class RomConvertView:
         self._follow_focus = follow_focus
         self._cards_layout = layout
         return grid
+
+    def _scrollbar(self, parent, view):
+        """Barre de defilement dessinee (10 px x echelle, pouce arrondi) : la barre native de Windows reste a ~3 px
+        dans cette disposition. Clic sur la piste = une page, glisser le pouce = position."""
+        tk, px = self.tk, self.px
+        w = max(8, px(8))
+        bar = tk.Canvas(parent, width=w, bg=COL["bg"], highlightthickness=0, bd=0, cursor="hand2")
+        bar._pos = (0.0, 1.0)
+        bar._drag = None
+
+        def draw(_e=None):
+            bar.delete("all")
+            h = bar.winfo_height()
+            first, last = bar._pos
+            rounded(bar, 1, 1, w - 1, h - 1, w // 2 - 1, fill=COL["line"], outline="")
+            y0, y1 = first * h, max(first * h + px(24), last * h)
+            rounded(bar, 1, y0 + 1, w - 1, min(h - 1, y1 - 1), w // 2 - 1, fill=COL["ink3"], outline="")
+
+        def set_(first, last):
+            bar._pos = (first, last)
+            draw()
+
+        def press(e):
+            first, last = bar._pos
+            h = max(1, bar.winfo_height())
+            if first * h <= e.y <= last * h:
+                bar._drag = (e.y, first)
+            else:
+                view.yview_scroll(-1 if e.y < first * h else 1, "pages")
+
+        def motion(e):
+            if bar._drag is not None:
+                y, first = bar._drag
+                view.yview_moveto(first + (e.y - y) / max(1, bar.winfo_height()))
+
+        bar.bind("<Configure>", draw)
+        bar.bind("<Button-1>", press)
+        bar.bind("<B1-Motion>", motion)
+        bar.bind("<ButtonRelease-1>", lambda e: setattr(bar, "_drag", None))
+        bar._set = set_
+        return bar
 
     def _logo(self):
         try:
@@ -512,6 +582,7 @@ class RomConvertView:
             val = self._label(fr, font="body_b")
             val._font_key = "body_b"
             self._tooltip(val)
+            fr.bind("<Configure>", self._fit_names, add="+")
             val.grid(row=1, column=1, columnspan=2, sticky="w")
             rows.append((lk, done, val))
             if r == 0:
@@ -571,6 +642,19 @@ class RomConvertView:
         box._draw, box._canvas, box._label = draw, cv, lab
         draw()
         return box
+
+    def _name_width(self, label) -> int:
+        """Largeur utile de la ligne : cadre de la ligne moins l'icone et une marge (repli avant la mise en page)."""
+        row = label.master
+        avail = row.winfo_width() - self.px(42 + 12) - self.px(10)
+        return avail if avail > self.px(80) else self.px(180)
+
+    def _fit_names(self, _e=None):
+        names = getattr(self, "_names", None)
+        if names is None:
+            return
+        self._fit_text(self.folder_val, names[0], self._name_width(self.folder_val))
+        self._fit_text(self.name_val, names[1], self._name_width(self.name_val))
 
     def _fit_text(self, label, text, width):
         """Texte sur une ligne : abrege au milieu (« … ») s'il depasse `width` px ; le texte entier en infobulle."""
@@ -787,14 +871,22 @@ class RomConvertView:
                     outline="")
         cv.create_line(ax1 + px(2), ay - px(6), ax1 + px(9), ay, ax1 + px(2), ay + px(6), fill=COL["cyan_ink"],
                        width=px(2.6), capstyle="round", joinstyle="round")
-        cv.create_text((ax0 + ax1) / 2, ay + px(18), text=m.arrow_label, font=self.f["small_head"], fill=COL["cyan_ink"])
+        label_w = self.f["small_head"].measure(m.arrow_label)
+        room = (xa - (x0 + bw)) - px(8)                       # espace libre entre les deux appareils
+        if label_w <= room:
+            cv.create_text((ax0 + ax1) / 2, ay + px(18), text=m.arrow_label, font=self.f["small_head"],
+                           fill=COL["cyan_ink"])
+        else:                                                 # colonne etroite : au-dessus des dessins, sans contact
+            cv.create_text((x0 + bw + xa) / 2, y_mid - art_h / 2 - px(12), text=m.arrow_label,
+                           font=self.f["small_head"], fill=COL["cyan_ink"])
         # legendes alignees sur une meme ligne
         ty = y_mid + art_h / 2 + px(22)
         # CLOSURE-02 : a 150 % les dessins retrecissent (scale < 1) mais pas les legendes : largeur bornee par
         # l'ecart des deux centres (sinon « Two screens... » chevauche « One screen... », capture 1920x1080-150)
         cap_w = min(px(190), (xa + aw / 2) - (x0 + bw / 2) - px(28))
-        if cap_w < px(120):                                              # colonne trop etroite (1366 x 768 a 125 %) :
-            return                                                       # pas de legendes plutot qu'un chevauchement
+        if cap_w < px(120):                                   # colonne etroite (1366 x 768) : legendes empilees
+            self._stacked_captions(cv, m, w, h, ty)
+            return
         for cx, title, text in ((x0 + bw / 2, "Your game", "Two screens: action on top, menus below."),
                                 (xa + aw / 2, "After conversion",
                                  m.after_caption)):
@@ -803,6 +895,24 @@ class RomConvertView:
             cv.create_text(cx, ty, text=title, font=self.f["btn"], fill=COL["ink1"])
             cv.create_text(cx, ty + px(12), text=text, font=self.f["small"], fill=COL["ink3"], width=cap_w,
                            justify="center", anchor="n")
+
+    def _stacked_captions(self, cv, m, w, h, ty):
+        """Legendes l'une sous l'autre, sur toute la largeur ; si la hauteur manque, les titres seuls."""
+        px, width = self.px, w - px(36)
+        y = ty - px(6)
+        for title, text in (("Your game", "Two screens: action on top, menus below."),
+                            ("After conversion", m.after_caption)):
+            cv.create_text(w / 2, y, text=title, font=self.f["btn"], fill=COL["ink1"], tags=("cap",))
+            item = cv.create_text(w / 2, y + px(11), text=text, font=self.f["small"], fill=COL["ink3"], width=width,
+                                  justify="center", anchor="n", tags=("cap", "cap_text"))
+            y = cv.bbox(item)[3] + px(16)
+        if cv.bbox("cap")[3] > h - px(8):                     # ne deborde jamais de la carte
+            cv.delete("cap_text")
+            cv.delete("cap")
+            y = ty
+            for title in ("Your game", "After conversion"):
+                cv.create_text(w / 2, y, text=title, font=self.f["small_head"], fill=COL["ink1"], tags=("cap",))
+                y += px(20)
 
     def _draw_pills(self, force=False):
         if getattr(self, "model", None) is None:      # <Configure> avant le premier refresh (zone defilante)
@@ -1056,12 +1166,13 @@ class RomConvertView:
         # l'application n'ouvre ni navigateur ni reseau (tests/app/test_service.py) : l'adresse est copiee
         tk.Label(win, text=community.ISSUE_FORM_URL, font=self.f["small"], fg=COL["cyan_ink"], bg=COL["card"],
                  anchor="w").pack(side="bottom", fill="x", padx=px(20))
-        tk.Button(row, text="Copy text", command=lambda: copy(text, "Text copied."),
-                  font=self.f["btn"]).pack(side="left")
+        flat = dict(font=self.f["btn"], relief="solid", bd=max(1, px(2)), bg=COL["card"], fg=COL["ink1"],
+                    activebackground=COL["sunk"], activeforeground=COL["ink1"], highlightthickness=0,
+                    padx=px(14), pady=px(6), cursor="hand2")      # contour plein, comme les boutons de l'appli
+        tk.Button(row, text="Copy text", command=lambda: copy(text, "Text copied."), **flat).pack(side="left")
         tk.Button(row, text="Copy form link", command=lambda: copy(community.ISSUE_FORM_URL, "Link copied."),
-                  font=self.f["btn"]).pack(side="left", padx=px(10))
-        tk.Button(row, text="Close", command=lambda: self._close("report_window"),
-                  font=self.f["btn"]).pack(side="right")
+                  **flat).pack(side="left", padx=px(10))
+        tk.Button(row, text="Close", command=lambda: self._close("report_window"), **flat).pack(side="right")
         copied = tk.Label(row, text="", font=self.f["small"], fg=COL["ink3"], bg=COL["card"])
         copied.pack(side="left", padx=px(10))
         self.report_window = win
@@ -1108,8 +1219,8 @@ class RomConvertView:
         self._fill_rows(m)
         # sortie
         editable = m.output_editable
-        self._fit_text(self.folder_val, m.folder or "Same folder as the ROM", self.px(196))
-        self._fit_text(self.name_val, m.filename or "—", self.px(196))
+        self._names = (m.folder or "Same folder as the ROM", m.filename or "—")
+        self._fit_names()
         for link, done in ((self.folder_link, self.folder_done), (self.name_link, self.name_done)):
             if editable:
                 done.grid_remove()
