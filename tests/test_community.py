@@ -102,6 +102,20 @@ class Workflow(unittest.TestCase):
         self.assertIn("| internal | Platinum (CPUF) |", table)
         self.assertIsNone(c.find_private(table))
 
+    def test_save_and_exploration_are_checked_values(self):
+        self.assertEqual(c.CHECKS, ("converts", "boots", "exploration", "menus", "save"))
+        for key in ("save", "exploration"):
+            with self.assertRaises(c.ReportError, msg=key):
+                c.validate_entry(entry(**{key: "ok"}))
+
+    def test_public_table_lists_community_reports_apart(self):
+        d = {"internal": [entry(id="i1", source="internal", status="VERIFIED")],
+             "community": [entry(id="c1", romhack="Some Hack", romhack_version="2.0")]}
+        lines = c.table_markdown(d).strip().splitlines()
+        self.assertEqual(len(lines), 4)
+        self.assertTrue(lines[2].startswith("| internal |"))
+        self.assertTrue(lines[3].startswith("| community | Platinum (CPUF) | Some Hack 2.0 | BOOTS |"))
+
     def test_contribution_guide_and_moderation_rules_exist(self):
         guide = (ROOT / "compat" / "CONTRIBUTING.md").read_text(encoding="utf-8")
         rules = (ROOT / "compat" / "MODERATION.md").read_text(encoding="utf-8")
