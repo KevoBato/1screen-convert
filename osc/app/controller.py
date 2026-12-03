@@ -18,7 +18,9 @@ import queue
 import threading
 
 from .. import service
-from ..errors import EngineFailure, Refusal
+from ..errors import EngineFailure, Refusal, describe_exception
+
+FALLBACK_OUTPUT = "lr-swap"              # rc.5 : repli propose quand 1ScreenHGSS echoue sur une ROM sans profil
 
 SYMBOLS = {"attente": "  ", "en_cours": "..", "ok": "OK", "echec": "XX"}
 
@@ -167,6 +169,19 @@ class Controller:
         self.refresh()
         return True
 
+    def fallback_swap(self) -> bool:
+        """rc.5 : apres GENERIC_HGSS_FAILED, la meme ROM en echange L+R simple, en un clic explicite.
+
+        Le bouton nomme la sortie experimentale : ce clic vaut la confirmation. Si la destination ne convient pas,
+        l'ecran revient a « pret » avec la raison, sans rien lancer."""
+        if self.state == "EN_COURS" or self.inspection is None or self.inspection.output(FALLBACK_OUTPUT) is None:
+            return False
+        self.state, self.result = "ROM_OK", None
+        self.select_output(FALLBACK_OUTPUT)
+        self.confirmed = self.choice is not None and self.choice.name == FALLBACK_OUTPUT
+        self.log("Repli demande : echange L+R simple")
+        return self.start()
+
     def request_cancel(self) -> None:
         if self.state == "EN_COURS":
             self.cancel.set()
@@ -180,8 +195,10 @@ class Controller:
     def _work(self, args, kwargs):
         try:
             result = service.run(*args, **kwargs)
-        except Exception as exc:              # jamais attendu : run rend toujours un resultat
-            result = EngineFailure("UNEXPECTED_ERROR", type(exc).__name__)
+        except (Exception, KeyboardInterrupt, SystemExit) as exc:   # jamais attendu : run rend toujours un resultat
+            # rc.5 : un KeyboardInterrupt (Annuler) ne tue plus le fil en silence ; l'ecran quitte « Conversion... »
+            code = "INTERRUPTED" if isinstance(exc, KeyboardInterrupt) else "UNEXPECTED_ERROR"
+            result = EngineFailure(code, describe_exception(exc))
         self.events.put(("fin", result))
 
     def _save_preference(self) -> None:
@@ -222,6 +239,8 @@ class Controller:
                                  f"empreinte {result.output_sha256[:16]}..., verifiee")
                     else:
                         self.log(f"Echec ({result.code}) : {result.explanation}")
+                        if getattr(result, "detail", ""):              # rc.5 : detail technique, sans chemin
+                            self.log(f"Detail : {service.display_text(result.detail, 300)}")
                         for name in self.steps:
                             if self.steps[name] == "en_cours":
                                 self.steps[name] = "echec"

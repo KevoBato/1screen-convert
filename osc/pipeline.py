@@ -23,7 +23,7 @@ from typing import Callable
 
 from . import adapters
 from .adapters.spec import check_trace
-from .errors import EngineFailure, Refusal
+from .errors import EngineFailure, Refusal, describe_exception
 from .identify import RomIdentity, describe, read_rom
 from .registry import Decision, Registry
 
@@ -307,7 +307,8 @@ def _as_failure(exc: BaseException) -> EngineFailure:
     if isinstance(exc, OSError):
         return EngineFailure("IO_ERROR", f"Erreur d'entree-sortie : {exc.strerror or kind}.",
                              errno=exc.errno)
-    return EngineFailure("UNEXPECTED_ERROR", f"Erreur inattendue : {kind}.")
+    detail = describe_exception(exc)
+    return EngineFailure("UNEXPECTED_ERROR", f"Erreur inattendue : {detail}.", detail=detail)
 
 
 def convert(job: Conversion, registry: Registry, output_root: pathlib.Path | None = None,

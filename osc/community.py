@@ -157,9 +157,14 @@ def draft_report(inspection=None, result=None, converter_version: str = "", fami
         "save": "untested",
         "bugs": [],
     }
+    if result is not None and not ok:                                    # rc.5: the error code helps remote support
+        code, detail = str(getattr(result, "code", "") or ""), str(getattr(result, "detail", "") or "")
+        if code:
+            entry["bugs"].append(f"Conversion error {code}" + (f": {detail}" if detail else ""))
     for key, value in list(entry.items()):
         if isinstance(value, str) and find_private(value):
             entry[key] = ""                                              # never let a private fragment through
+    entry["bugs"] = [b for b in entry["bugs"] if not find_private(b)]
     return entry
 
 
@@ -180,7 +185,8 @@ def issue_text(entry: dict) -> str:
         f"- Menus: {entry.get('menus', 'untested')}",
         f"- Battles: {battles}",
         f"- Save and reload: {entry.get('save', 'untested')}",
-        "- Bugs seen: (describe, no file paths, no save files, no ROM)",
+        "- Bugs seen: " + ("; ".join(entry["bugs"]) if entry.get("bugs")
+                           else "(describe, no file paths, no save files, no ROM)"),
         "",
         "Status suggested by the reporter: " + entry.get("status", "UNTESTED"),
         "No ROM, save, path or personal data is included. This report stays UNVERIFIED until reproduced.",

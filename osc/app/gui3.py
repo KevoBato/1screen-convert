@@ -951,7 +951,8 @@ class RomConvertView:
     # ------------------------------------------------------------------ actions
     def _on_primary(self):
         action = self.model.primary[1]
-        {"start": self.on_start, "open_folder": self.on_open_folder, "again": self.on_again}.get(action, lambda: None)()
+        {"start": self.on_start, "open_folder": self.on_open_folder, "again": self.on_again,
+         "fallback_swap": self.on_fallback_swap}.get(action, lambda: None)()
 
     def _on_secondary(self):
         if self.model.secondary is None:
@@ -1004,6 +1005,10 @@ class RomConvertView:
             self.controller.start()
         else:
             self.refresh()
+
+    def on_fallback_swap(self):
+        self.controller.fallback_swap()
+        self.refresh()
 
     def on_cancel(self):
         self.controller.request_cancel()

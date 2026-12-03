@@ -67,14 +67,15 @@ def is_hgss_family(header: bytes) -> bool:
 
 def _hgss_patch(data: bytes) -> bytes:
     from ..adapters import hgss_1screen
-    from ..errors import EngineFailure
+    from ..errors import EngineFailure, describe_exception
     _onescreen, rom, _labels, _themes = hgss_1screen._load()
     lines: list = []
     try:
         return bytes(rom.patch(data, log=lines.append, auto_battle=True))
-    except Exception as exc:                # SystemExit compris : l'amont signale ses refus ainsi
-        raise EngineFailure("GENERIC_HGSS_FAILED", f"1ScreenHGSS n'a pas pu convertir ce fichier "
-                            f"({type(exc).__name__}).", log=lines) from exc
+    except (Exception, SystemExit) as exc:  # SystemExit n'est pas une Exception : l'amont signale ses refus ainsi
+        detail = describe_exception(exc)
+        raise EngineFailure("GENERIC_HGSS_FAILED", f"1ScreenHGSS n'a pas pu convertir ce fichier ({detail}).",
+                            log=lines, detail=detail) from exc
 
 
 def plans_for(data: bytes) -> tuple:

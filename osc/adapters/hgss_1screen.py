@@ -15,7 +15,7 @@ import struct
 import sys
 
 from .. import resources, ui, vendor
-from ..errors import EngineFailure, Refusal
+from ..errors import EngineFailure, Refusal, describe_exception, scrub_paths
 import hashlib
 
 from . import AdapterOutput, hgss_code, hgss_movebar, hgss_resident, hgss_resources, hgss_spec
@@ -216,12 +216,12 @@ class Hgss1ScreenAdapter:
                 labels.LabelError) as exc:
             # L'amont signale aussi ses refus par SystemExit.
             raise EngineFailure("ADAPTER_FAILED",
-                                f"1ScreenHGSS a echoue : {exc}", log=lines) from exc
+                                f"1ScreenHGSS a echoue : {scrub_paths(exc)}", log=lines, detail=describe_exception(exc)) from exc
         except Exception as exc:
-            # Non prevu par l'amont : son texte n'est pas repris, il pourrait citer un chemin.
+            # Non prevu par l'amont : son texte est repris sans chemin (rc.5), avec la derniere ligne de pile.
             raise EngineFailure("ADAPTER_CRASHED",
-                                f"Erreur inattendue dans 1ScreenHGSS : {type(exc).__name__}.",
-                                log=lines) from exc
+                                f"Erreur inattendue dans 1ScreenHGSS : {describe_exception(exc)}.",
+                                log=lines, detail=describe_exception(exc)) from exc
         stages = [_trace("upstream_patch", out)]
         out = self._apply_resources(out, lines.append, transform)       # sans la cle : inchange
         if transform.get("resource_set") is not None:

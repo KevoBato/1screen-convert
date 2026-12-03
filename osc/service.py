@@ -34,7 +34,7 @@ import uuid
 from typing import Callable
 
 from . import compat, pipeline, report
-from .errors import EngineFailure, Refusal, RegistryError
+from .errors import EngineFailure, Refusal, RegistryError, describe_exception
 from .identify import describe, read_rom
 from .registry import Registry, base_output_name
 from .universal import route
@@ -333,6 +333,7 @@ class RunResult:
     trace: list
     report_path: pathlib.Path | None
     cleaned: list
+    detail: str = ""            # rc.5 : type, message et derniere ligne de pile d'une erreur imprevue, sans chemin
 
 
 def _sha256(path: pathlib.Path) -> str:
@@ -511,9 +512,14 @@ def run(inspection: Inspection, output: str, directory: pathlib.Path, name: str,
             cleaned.extend(_remove_new_temp_files(target.parent, target.name, before))
     except (Refusal, EngineFailure) as exc:
         error = exc
-    except Exception:                       # jamais attendu : rien de publie ne survit a une erreur
+    except KeyboardInterrupt:               # rc.5 : Annuler (Interrupted) sur la voie generique aussi
         pipeline.withdraw(job)
-        error = EngineFailure("UNEXPECTED_ERROR", explain("UNEXPECTED_ERROR"))
+        error = EngineFailure("INTERRUPTED", explain("INTERRUPTED"))
+    except (Exception, SystemExit) as exc:  # jamais attendu : rien de publie ne survit a une erreur
+        pipeline.withdraw(job)
+        # rc.5 : le type, le message et la derniere ligne de pile restent (sans chemin) pour aider a distance
+        detail = describe_exception(exc)
+        error = EngineFailure("UNEXPECTED_ERROR", f"{explain('UNEXPECTED_ERROR')} ({detail})", detail=detail)
     verified, digest = False, None
     if error is None:
         try:
@@ -541,4 +547,5 @@ def run(inspection: Inspection, output: str, directory: pathlib.Path, name: str,
                      "Sortie publiee et verifiee." if ok else explain(code),
                      job.output_path if job.output_state == pipeline.OUTPUT_PUBLISHED else None,
                      job.output_state, digest if ok else None, verified and ok, list(job.checks),
-                     list(job.trace), path, cleaned)
+                     list(job.trace), path, cleaned,
+                     "" if ok else str(getattr(error, "details", {}).get("detail", "")))

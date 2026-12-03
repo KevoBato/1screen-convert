@@ -45,7 +45,8 @@ GROUPS = (("Preparation", 0, 4), ("Transformation", 4, 7), ("Verification", 7, 1
 # ------------------------------------------------------------------------------------------------ codes
 EXPLAIN_EN = {
     "GENERIC_MATCH": "No exact profile for this file: experimental generic outputs are offered.",
-    "GENERIC_HGSS_FAILED": "The 1ScreenHGSS conversion could not be applied to this file: try the lr-swap output.",
+    "GENERIC_HGSS_FAILED": "The 1ScreenHGSS conversion could not be applied to this file: convert it with the "
+                           "simple L+R swap instead (button below).",
     "GAME_UNKNOWN": "This game is not recognised. 1Screen Convert only converts games it knows exactly.",
     "GAME_UNSUPPORTED": "This game is identified, but it is not supported.",
     "ROM_UNKNOWN": "The game is recognised, but this exact file has no verified profile (another version, or a "
@@ -360,6 +361,8 @@ def build(c) -> Model:
     if screen == "ready":
         ok, text = c.readiness()
         problem = None if ok else readiness_en(text)
+    elif screen == "failed" and getattr(r, "detail", ""):      # rc.5 : detail technique sans chemin, a recopier
+        problem = "Details (copied into Report compatibility): " + service.display_text(r.detail, 240)
     safe = {
         "done": "File created and re-read. Your original ROM is unchanged.",
         "failed": "No file published. Your original ROM is unchanged.",
@@ -400,6 +403,9 @@ def build(c) -> Model:
     elif screen == "done":
         primary = ("Open folder", "open_folder", True, "folder")
         secondary = ("New conversion", "new", True)
+    elif screen == "failed" and r is not None and r.code == "GENERIC_HGSS_FAILED" and i is not None             and i.output("lr-swap") is not None:          # rc.5 : repli en un clic, au lieu d'une impasse
+        primary = ("Convert with L+R swap", "fallback_swap", True, "play")
+        secondary = ("Change ROM", "choose", True)
     elif screen == "failed":
         primary = ("Try again", "again", True, "play")
         secondary = ("Change ROM", "choose", True)
