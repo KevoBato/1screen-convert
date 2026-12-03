@@ -213,6 +213,28 @@ class Launcher(unittest.TestCase):
         self.assertEqual(results["diagnostic"], {"code": 0, "events": []})
         self.assertEqual(results["conversion"], {"code": 2, "events": []})
 
+    # ------------------------------------------------------------------ rc.5 : la fenetre ne se ferme plus aussitot
+    def test_errors_wait_for_a_key_unless_disabled(self):
+        text = (self.pkg / "1Screen-Convert.cmd").read_text(encoding="ascii").splitlines()
+        self.assertEqual(text[-2:], ["if errorlevel 1 if not defined OSC_NO_PAUSE pause", "exit /b %ERRORLEVEL%"])
+        self.assertLess(text.index("if not defined OSC_NO_PAUSE pause"), text.index("exit /b 9"))
+        diag = (self.pkg / "Diagnostic-1Screen-Convert.cmd").read_text(encoding="ascii").splitlines()
+        self.assertEqual(diag[-2:], ["if defined OSC_PAUSE_FIN pause", "exit /b %ERRORLEVEL%"])
+
+    def test_the_pause_keeps_the_exit_code(self):
+        env = {k: v for k, v in self.env().items() if k != "OSC_NO_PAUSE"}
+        for script, expected in (("1Screen-Convert.cmd", 9), ("Diagnostic-1Screen-Convert.cmd", 9)):
+            with self.subTest(script=script):
+                p = subprocess.run(f'cmd /d /c ""{self.pkg / script}" --diagnostic"', capture_output=True, env=env,
+                                   cwd=self.pkg, stdin=subprocess.DEVNULL, timeout=300)
+                self.assertEqual(p.returncode, expected)
+                self.assertIn("Python 3.12 or later was not found", p.stdout.decode("utf-8", "replace"))
+
+    def test_a_newer_python_from_the_py_launcher_is_accepted(self):
+        lines = (self.pkg / "1Screen-Convert.cmd").read_text(encoding="ascii").splitlines()
+        self.assertLess(lines.index('py -3.12 -B -I "%OSC_DIR%lancer.py" %*'), lines.index(
+            'py -3 -B -I "%OSC_DIR%lancer.py" %*'))
+
     # ------------------------------------------------------------------ texte du lanceur
     def test_the_launcher_text(self):
         raw = (self.pkg / "1Screen-Convert.cmd").read_bytes()
@@ -264,6 +286,31 @@ class LancerUnit(unittest.TestCase):
         with mock.patch.object(self.lancer, "missing_dependency", return_value="ndspy 4.2.0"):
             self.assertEqual(self.lancer.main(["--convertir", "x.nds", "--dossier", "."]), 9)
         self.assertIn("Dependance manquante : ndspy", self.stderr.getvalue())
+
+    # ------------------------------------------------------------------ rc.5 : installation moins technique
+    def test_the_missing_dependency_message_gives_the_exact_command(self):
+        with mock.patch.object(self.lancer, "missing_dependency", return_value="ndspy 4.2.0"):
+            self.lancer.main(["--convertir", "x.nds", "--dossier", "."])
+        text = self.stderr.getvalue()
+        self.assertIn("Missing dependency: ndspy 4.2.0", text)
+        self.assertIn(f'"{sys.executable}" -m pip install ndspy==4.2.0', text)
+
+    def test_a_wrong_ndspy_version_is_reported_early(self):
+        with mock.patch.object(self.lancer, "ndspy_version", return_value="4.1.0"):
+            self.assertEqual(self.lancer.missing_dependency(["--convertir"]), "ndspy 4.2.0 (version 4.1.0 trouvee)")
+        with mock.patch.object(self.lancer, "ndspy_version", return_value="4.2.0"):
+            self.assertIsNone(self.lancer.missing_dependency(["--convertir"]))
+
+    def test_a_user_site_ndspy_is_found_despite_isolated_mode(self):
+        import site
+        import tempfile
+        with tempfile.TemporaryDirectory() as user:
+            with mock.patch.object(site, "getusersitepackages", return_value=user),                     mock.patch.object(self.lancer.sys, "path", list(sys.path)):
+                self.assertFalse(self.lancer.user_site_fallback())          # dossier sans ndspy : rien n'est ajoute
+                (pathlib.Path(user) / "ndspy").mkdir()
+                (pathlib.Path(user) / "ndspy" / "__init__.py").write_text("", encoding="utf-8")
+                self.assertTrue(self.lancer.user_site_fallback())
+                self.assertEqual(self.lancer.sys.path[-1], user)            # ajoute EN DERNIER
 
     def test_the_diagnostic_is_never_stopped_by_a_dependency(self):
         with mock.patch.object(self.lancer, "missing_dependency", side_effect=AssertionError("non")), \

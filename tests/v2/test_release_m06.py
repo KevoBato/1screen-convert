@@ -240,16 +240,22 @@ class PyLauncherWithout312(unittest.TestCase):
     def test_the_probe_is_in_the_launcher(self):
         lines = (self.pkg / "1Screen-Convert.cmd").read_text(encoding="ascii").splitlines()
         probe = lines.index('py -3.12 -c "pass" >nul 2>nul')
-        self.assertEqual(lines[probe + 1], "if errorlevel 103 if not errorlevel 104 goto chercher_python")
+        self.assertEqual(lines[probe + 1], "if errorlevel 103 if not errorlevel 104 goto py_recent")
         self.assertLess(probe, lines.index('py -3.12 -B -I "%OSC_DIR%lancer.py" %*'))
+        # rc.5 : sans 3.12, un Python 3 plus recent du lanceur py est essaye, sinon "python" du PATH
+        recent = lines.index(":py_recent")
+        self.assertTrue(lines[recent + 2].startswith('py -3 -c "import sys; sys.exit(0 if sys.version_info >= (3, 12)'))
+        self.assertEqual(lines[recent + 3], "if errorlevel 1 goto chercher_python")
 
     @unittest.skipUnless(_py_lacks_312(), "lanceur py officiel absent, ou il dispose d'un Python 3.12")
-    def test_without_python_the_code_is_9_and_the_message_french(self):
+    def test_a_newer_python_of_the_py_launcher_is_used(self):
+        # rc.5 (retour Reddit : « Python 3.13 seul n'est pas trouve ») : sans 3.12, le Python 3 le plus recent de
+        # « py » sert s'il est en 3.12 ou plus ; jamais le code 103 ni le message anglais du lanceur py.
         env = ordinary_env([_real_py().parent])
         env.pop("PYLAUNCHER_ALLOW_INSTALL", None)
         code, text = launch(self.pkg / "1Screen-Convert.cmd", ("--diagnostic",), env, self.pkg)
-        self.assertEqual(code, 9, text)
-        self.assertIn("Python 3.12 introuvable", text)
+        self.assertIn(code, (0, 1), text)
+        self.assertRegex(text, r"\[OK\] Python : 3\.(1[2-9]|[2-9]\d)")
         self.assertNotIn("No suitable Python runtime", text)
 
     @unittest.skipUnless(_py_lacks_312(), "lanceur py officiel absent, ou il dispose d'un Python 3.12")

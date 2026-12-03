@@ -67,13 +67,15 @@ def ordinary_env(path_dirs=(), **extra) -> dict:
            if k.upper() not in ("OSC_PYTHON", "PATH", "NODEFAULTCURRENTDIRECTORYINEXEPATH", "OSC_DATA_DIR")}
     env["PATH"] = ";".join([*map(str, path_dirs), SYS32])
     env["PYTHONIOENCODING"] = "utf-8"
+    env["OSC_NO_PAUSE"] = "1"            # rc.5 : les lanceurs attendent une touche en cas d'erreur, pas en test
     env.update({k: str(v) for k, v in extra.items()})
     return env
 
 
 def launch(script: pathlib.Path, args=(), env=None, cwd=None, timeout=900) -> tuple[int, str]:
     line = f'"{script}"' + "".join(f' "{a}"' for a in args)
-    p = subprocess.run(f'cmd /d /c "{line}"', capture_output=True, env=env, cwd=cwd, timeout=timeout)
+    p = subprocess.run(f'cmd /d /c "{line}"', capture_output=True, env=env, cwd=cwd, timeout=timeout,
+                       stdin=subprocess.DEVNULL)          # rc.5 : une pause oubliee ne bloque jamais la suite
     return p.returncode, p.stdout.decode("utf-8", "replace") + p.stderr.decode("utf-8", "replace")
 
 

@@ -42,12 +42,52 @@ def engine_root():
     return None
 
 
+NDSPY_VERSION = "4.2.0"
+PIP_HINT = "{0} -m pip install ndspy==4.2.0"
+
+
+def python_command():
+    """Commande a recopier pour installer ndspy dans CE Python (chemin complet entre guillemets)."""
+    return '"{0}"'.format(sys.executable) if sys.executable else "python"
+
+
+def user_site_fallback():
+    """rc.5 : `-I` ignore le dossier utilisateur ; un ndspy installe par `pip install --user` (ou par pip quand le
+    dossier de Python n'est pas inscriptible) y est pourtant. On l'ajoute EN DERNIER, et seulement s'il contient
+    ndspy : c'est le dossier de l'utilisateur, comme son Python ; PYTHONPATH et le dossier courant restent ignores."""
+    try:
+        import site
+        user = site.getusersitepackages()
+    except Exception:
+        return False
+    if user and os.path.isfile(os.path.join(user, "ndspy", "__init__.py")) and user not in sys.path:
+        sys.path.append(user)
+        return True
+    return False
+
+
+def ndspy_version():
+    try:
+        import importlib.metadata
+        return importlib.metadata.version("ndspy")
+    except Exception:
+        return None
+
+
 def missing_dependency(args):
     """Nom de la dependance indispensable absente pour ce mode, ou None."""
     try:
         import ndspy  # noqa: F401
     except ImportError:
-        return "ndspy 4.2.0"
+        if not user_site_fallback():
+            return "ndspy 4.2.0"
+        try:
+            import ndspy  # noqa: F401,F811
+        except ImportError:
+            return "ndspy 4.2.0"
+    found = ndspy_version()
+    if found is not None and found != NDSPY_VERSION:          # rc.5 : une autre version echouerait plus tard
+        return "ndspy 4.2.0 (version {0} trouvee)".format(found)
     if not args:
         try:
             import tkinter  # noqa: F401
@@ -59,7 +99,9 @@ def missing_dependency(args):
 def main(argv=None):
     args = sys.argv[1:] if argv is None else list(argv)
     if sys.version_info < (3, 12):
-        return fail("Python 3.12 est exige (trouve : {0}). Voir LISEZMOI.md, section Depannage."
+        return fail("Python 3.12 est exige (trouve : {0}). Voir LISEZMOI.md, section Depannage.\n"
+                    "Python 3.12 or later is required (found: {0}). Install it from python.org, or use the "
+                    "standalone Windows .exe from the release page (nothing to install). See README.md, Troubleshooting."
                     .format(sys.version.split()[0]))
     root = engine_root()
     if root is None:
@@ -67,8 +109,12 @@ def main(argv=None):
     if not any(a in INFO_ARGS for a in args):
         missing = missing_dependency(args)
         if missing is not None:
-            return fail("Dependance manquante : {0}. Lancer Diagnostic-1Screen-Convert.cmd (voir LISEZMOI.md)."
-                        .format(missing))
+            command = PIP_HINT.format(python_command())
+            return fail("Dependance manquante : {0}. Lancer Diagnostic-1Screen-Convert.cmd (voir LISEZMOI.md).\n"
+                        "Missing dependency: {0}. Copy this command into a terminal, run it, then open 1Screen "
+                        "Convert again:\n    {1}\n"
+                        "(or use the standalone Windows .exe from the release page: nothing to install)."
+                        .format(missing, command))
     sys.path.insert(0, root)
     os.environ.setdefault("OSC_DATA_DIR", os.path.join(HERE, "donnees-locales"))
     from osc.app.__main__ import main as app_main
