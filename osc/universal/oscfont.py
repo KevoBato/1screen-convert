@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Rob.nvr
-"""Police pixel OSC : celle des libelles ATTAQUE / SAC / POKeMON / FUITE du menu D (data/wide_d_bar.json).
+"""Police pixel OSC : celle des libelles ATTAQUE / SAC / POKeMON / FUITE du menu D (data/wide_d_bar.json), qui sert
+aussi a les redessiner dans la langue de la ROM (labels.py).
 
 Capitales 5 x 7, corps blanc, ombre sombre de 1 px a droite, en bas et en diagonale, avance de 6 px. Les lettres
 des libelles sont reprises telles quelles (le test les redessine au pixel pres) ; les autres sont dessinees dans le
