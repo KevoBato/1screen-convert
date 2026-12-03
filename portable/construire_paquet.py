@@ -52,7 +52,7 @@ EXCLUDED_FILES = {"osc/adapters/synthetic_demo.py", "third_party/1screenhgss/PRO
 FORBIDDEN_EXT = {".nds", ".srl", ".dsi", ".ids", ".app", ".gba", ".3ds", ".cia", ".sav", ".dsv", ".bak", ".mln",
                  ".zip", ".7z", ".rar", ".gz", ".tar", ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".mp4", ".mkv",
                  ".avi", ".dsm", ".ds0", ".ds1", ".ds2", ".pem", ".key", ".env"}
-TEXT_EXT = {".py", ".md", ".txt", ".toml", ".json", ".cmd", ".command", ".s", ".inc", ".sha256", ""}
+TEXT_EXT = {".py", ".md", ".txt", ".toml", ".json", ".cmd", ".command", ".sh", ".s", ".inc", ".sha256", ""}
 STATIC_PRIVATE = ("osc-private", "osc-donnees", "D:\\Claude", ":\\Users\\", "/Users/", "AppData")
 
 # MACRO-06 (S1) : signatures de contenu, quelle que soit l'extension.
@@ -254,7 +254,8 @@ def plan(engine: pathlib.Path = ENGINE) -> dict[str, bytes]:
             "moteur_sha256": tree, "lab_m01": "exclu", "x8": "experimental, confirmation exigee",
             "defaut": "crossover-x7"}
     files["moteur/BUILD-INFO.json"] = (json.dumps(info, indent=1, ensure_ascii=False) + "\n").encode("utf-8")
-    for name in ("1Screen-Convert.cmd", "Diagnostic-1Screen-Convert.cmd", "1Screen-Convert.command", "lancer.py", "LISEZMOI.md", "README.md"):
+    for name in ("1Screen-Convert.cmd", "Diagnostic-1Screen-Convert.cmd", "1Screen-Convert.command", "1Screen-Convert.sh", "lancer.py",
+                 "LISEZMOI.md", "README.md"):
         files[name] = (engine / "portable" / name).read_bytes()
     files["COMPATIBILITE.md"] = _compatibility(engine).encode("utf-8")
     files["VERSION.txt"] = (version + "\n" + f"Source : {info['source']}\n").encode("utf-8")
@@ -315,7 +316,8 @@ def archive(files: dict[str, bytes]) -> bytes:
         for rel in sorted(files):
             info = zipfile.ZipInfo(f"{NAME}/{rel}", date_time=ZIP_DATE)
             info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
+            # rc.5 : lanceurs Unix executables des la decompression (unzip, Ark, Fichiers de GNOME)
+            info.external_attr = (0o755 if rel.endswith((".sh", ".command")) else 0o644) << 16
             info.create_system = 0
             z.writestr(info, files[rel], compresslevel=9)
     return buffer.getvalue()

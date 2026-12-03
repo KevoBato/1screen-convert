@@ -179,7 +179,8 @@ class Archive(unittest.TestCase):
                 self.assertNotIn("\\", name)
                 self.assertNotIn("..", pathlib.PurePosixPath(name).parts)
                 self.assertFalse(name.startswith("/") or ":" in name, name)
-                self.assertEqual(info.external_attr >> 16, 0o644)
+                # rc.5 : seuls les lanceurs Unix (.sh, .command) sont executables
+                self.assertEqual(info.external_attr >> 16, 0o755 if name.endswith((".sh", ".command")) else 0o644)
 
     def test_an_archive_inside_the_built_folder_is_refused(self):
         with tempfile.TemporaryDirectory() as d:

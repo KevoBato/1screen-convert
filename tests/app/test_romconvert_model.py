@@ -217,6 +217,23 @@ class Launcher(unittest.TestCase):
         self.assertIn(b'-B -I "$DIR/lancer.py"', script)
         self.assertIn(".command", paquet.TEXT_EXT)
 
+    def test_linux_launcher_is_a_plain_executable_script_in_the_package(self):
+        import importlib.util
+        import io
+        import zipfile
+        root = pathlib.Path(__file__).resolve().parents[2] / "portable"
+        spec = importlib.util.spec_from_file_location("paquet_rc5", root / "construire_paquet.py")
+        paquet = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(paquet)
+        script = (root / "1Screen-Convert.sh").read_bytes()
+        self.assertTrue(script.startswith(b"#!/bin/sh" + bytes([10])))
+        self.assertNotIn(bytes([13]), script)
+        self.assertIn(b'-B -I "$DIR/lancer.py"', script)
+        self.assertIn(".sh", paquet.TEXT_EXT)
+        z = zipfile.ZipFile(io.BytesIO(paquet.archive({"1Screen-Convert.sh": script, "README.md": b"x"})))
+        modes = {i.filename.split("/", 1)[1]: i.external_attr >> 16 for i in z.infolist()}
+        self.assertEqual(modes, {"1Screen-Convert.sh": 0o755, "README.md": 0o644})
+
     def test_paths_open_only_where_no_program_is_launched(self):
         self.assertEqual(gui3.can_open_paths(), hasattr(__import__("os"), "startfile"))
 

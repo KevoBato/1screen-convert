@@ -58,10 +58,35 @@ What the verified HeartGold FR output (`crossover-x7`) changes:
 - underlined Yes/No prompts;
 - the bottom screen is still reachable: press **L+R together** to swap screens (Pokégear calls, touch-only screens).
 
+## Where does it work?
+
+1Screen Convert is a **PC tool** (Windows, macOS, Linux). It runs once on your computer and writes a normal `.nds`
+file. That file then plays **anywhere a DS emulator runs**: PC, Android phones, Anbernic, Retroid, Miyoo, TrimUI,
+AYN Odin, Steam Deck… There is no APK and no PortMaster port: you convert on a PC, then copy the new `.nds` (and
+your `.sav`, renamed to match) to your device.
+
+On the device, choose a layout that shows **only the top screen**, and map **L** and **R** (pressing both swaps
+screens when the game needs the bottom one):
+
+| Emulator | Setting |
+|---|---|
+| melonDS 1.1 (PC) | View → Screen sizing → **Top only**; keep the normal screen order |
+| DeSmuME 0.9.13 (PC) | single-screen layout, top screen first |
+| RetroArch, melonDS DS / melonDS / DeSmuME cores | Core options → Screen layout → **Top only** |
+| DraStic (Android, handhelds) | Screen options → a **single-screen** layout showing the top screen |
+| melonDS Android | Screen layout → **top screen only** |
+
+Tested so far on melonDS 1.1 and DeSmuME 0.9.13 on PC only. The other emulators above are expected to work (the
+output is an ordinary DS ROM) but were not tried yet: please [report your game](#report-your-game).
+
 ## Quick start (Windows)
 
-You need **Python 3.12** (python.org, with Tk) and **`ndspy` 4.2.0**. Nothing else is installed, and the app never
-goes online.
+**Easiest, nothing to install:** download `1Screen-Convert-<version>-windows.exe` from the
+[releases page](https://github.com/rob-nrv/1screen-convert/releases) (when it is offered for that version) and
+double-click it. It carries its own Python and `ndspy`, and never goes online.
+
+**Or with your own Python:** you need **Python 3.12 or later** (python.org, with Tk) and **`ndspy` 4.2.0**.
+Nothing else is installed, and the app never goes online.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -73,7 +98,22 @@ Then in 1Screen Convert: **Choose your ROM** (or drag and drop it), check what w
 and press **Convert**. The 16 engine checks are shown one by one; the file is published only after the last one.
 
 Or use a release package: unzip it in a personal folder, run `Diagnostic-1Screen-Convert.cmd`, then `1Screen-Convert.cmd`
-(details in the package's `README.md`).
+(details in the package's `README.md`). If a window shows an error, it now stays open so you can read it.
+
+**Troubleshooting**
+
+| Message | What to do |
+|---|---|
+| `Python 3.12 or later was not found` | Install Python from python.org (3.12, 3.13…), or use the standalone `.exe` |
+| `Missing dependency: ndspy 4.2.0` | Copy the command shown under the message (`"…python.exe" -m pip install ndspy==4.2.0`), run it in a terminal, then start again |
+| `Conversion failed` with *Details* | Click **Report compatibility**: the details (error code, no file path) are already in the text to paste |
+| HeartGold / SoulSilver not in French fails | Press **Convert with L+R swap** on the failure screen |
+
+### Linux and Steam Deck (prepared, not yet tested)
+
+Install Python 3.12+ with Tk (`python3-tk` on Debian/Ubuntu, `tk` on Arch / SteamOS desktop mode) and
+`python3 -m pip install --user ndspy==4.2.0`. In the release package run `chmod +x 1Screen-Convert.sh` once, then
+`./1Screen-Convert.sh` (or `./1Screen-Convert.sh --diagnostic`). From source: `python3 -B -m osc.app`.
 
 ### macOS (prepared, not yet tested on a real Mac)
 
@@ -93,9 +133,10 @@ paths) to `reports\`. An existing file is never overwritten.
 
 ## Playing
 
-- **melonDS 1.1**: View → Screen sizing → **Top only**. Keep the normal screen order.
-- **DeSmuME 0.9.13**: single-screen layout, top screen first.
+- Emulator settings: see [Where does it work?](#where-does-it-work).
 - Map L and R: pressing both swaps screens when the game needs the bottom one.
+- The battle buttons follow your game's language (FIGHT / BAG / POKéMON / RUN in English; Spanish, German,
+  Italian and French too; Japanese and Korean games get English labels).
 - Save files keep the game's format. To keep your progress, copy your `.sav` next to the new ROM with the same
   name. **Back up your saves first.**
 
@@ -116,7 +157,7 @@ paths) to `reports\`. An existing file is never overwritten.
   DeSmuME. Its code lives at the top of the game's main memory arena (the default x7 output is unchanged); wireless
   play, the Pokéwalker and trades were not tested with it, so use the default output for those.
 - Romhacks (Renegade Platinum, Platinum Redux, Blaze Black 2 Redux, Sacred Gold, Storm Silver…): converted and
-  checked to start only; no battle was played. Moon Black 2 is refused.
+  checked to start only; no battle was played. Moon Black 2 converts since 2.1.0-rc.5 (not played).
 - Level 2 may fail on romhacks that rewrote the menu or battle code; the app then offers level 3.
 - Tested on melonDS 1.1 (and DeSmuME 0.9.13 for HeartGold FR) under Windows. Not tested on real hardware or
   flashcarts.
@@ -154,6 +195,13 @@ The suite uses synthetic ROMs only (no game data).
 - This is an independent fan project, **not affiliated with or endorsed by** Nintendo, The Pokémon Company,
   Game Freak or Creatures. Game names are used only to describe compatibility. Pokémon and all related names are
   trademarks of their respective owners.
+
+## How it was made
+
+This project was built with heavy help from an AI coding assistant (Claude, by Anthropic). Every change goes
+through the automated test suite (synthetic ROMs, more than 1,300 tests) and the main games were played in emulators
+before release; the scope of what was really checked is written down in [COMPATIBILITY.md](COMPATIBILITY.md). Bug
+reports and code reviews are welcome.
 
 ## Credits
 

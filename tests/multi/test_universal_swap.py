@@ -252,10 +252,20 @@ class Layout(unittest.TestCase):
         plain = swap.patch_arm9(*(lambda h, a, o: (a[:-12], swap.analyse(h, a[:-12], o)))(header, arm9, ovs))
         self.assertEqual(out[:-12], plain)                               # meme resultat qu'un ARM9 sans pied
         for bad in (struct.pack("<3I", 0xDEC00622, 0x100, 0), struct.pack("<3I", 0xDEC00621, 0x100, 1),
-                    struct.pack("<4I", 0xDEC00621, 0x100, 0, 0), bytes(12)):
+                    struct.pack("<4I", 0xDEC00621, 0x100, 0, 0), bytes(8), bytes(16), bytes([1]) + bytes(11)):
             with self.subTest(bad.hex()), self.assertRaises(swap.Unsupported) as e:
                 swap.analyse(header, arm9[:-12] + bad, ovs)
             self.assertEqual(e.exception.code, "AUTOLOAD_NOT_LAST")
+
+    def test_a_zero_filled_footer_is_kept_at_the_end(self):
+        """rc.5 (Moon Black 2 v4.2.3) : 12 octets nuls a la place du pied : conserves tels quels, comme le pied."""
+        header, arm9, ovs = synthetic_arm9(after_list=bytes(12))
+        lay = swap.analyse(header, arm9, ovs)
+        self.assertEqual(lay.trailer, bytes(12))
+        out = swap.patch_arm9(arm9, lay)
+        self.assertEqual(out[-12:], bytes(12))
+        plain = swap.patch_arm9(*(lambda h, a, o: (a[:-12], swap.analyse(h, a[:-12], o)))(header, arm9, ovs))
+        self.assertEqual(out[:-12], plain)
 
     def test_battle_variable_is_kept_only_if_the_game_code_uses_it(self):
         """Variable du module de combat = pointeur + ecart de la variante, confirmee par un litteral du code."""

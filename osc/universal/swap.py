@@ -425,8 +425,10 @@ def analyse(header: bytes, arm9: bytes, overlays: dict) -> Layout:
         raise Unsupported("AUTOLOAD_UNREADABLE", "liste d'autochargement illisible")
     trailer = arm9[ale - base:]
     # pied du SDK (0xDEC00621, decalage des parametres, 0) recopie dans l'ARM9 par un outil de romhack (Black 2
-    # Redux : decalage perime, ARM9 non compresse) : conserve tel quel a la fin ; toute autre donnee : refus
-    if trailer and not (len(trailer) == 12 and trailer[:4] == NITROCODE[:4] and trailer[8:] == bytes(4)):
+    # Redux : decalage perime, ARM9 non compresse) ou 12 octets nuls a sa place (Moon Black 2, rc.5) : conserve tel
+    # quel a la fin ; toute autre donnee : refus
+    if trailer and not (len(trailer) == 12 and (trailer[:4] == NITROCODE[:4] and trailer[8:] == bytes(4)
+                                                or trailer == bytes(12))):
         raise Unsupported("AUTOLOAD_NOT_LAST", "des donnees suivent la liste d'autochargement")
     entries, off = [], ast - base
     for i in range((ale - al) // esz):
