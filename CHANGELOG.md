@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.0-rc.5 (candidate, not published)
+
+- Battle command menu drawn by 1Screen Convert (Platinum, Black / White, Black 2 / White 2) now speaks the ROM's
+  language instead of always French: FIGHT / BAG / POKéMON / RUN (English, and any non-French, non-Spanish,
+  non-German, non-Italian ROM, including romhacks built on a US ROM), LUCHAR / MOCHILA / POKéMON / HUIR,
+  KAMPF / BEUTEL / POKéMON / FLUCHT, LOTTA / STRUMENTI / POKéMON / FUGA; French unchanged (ATTAQUE / SAC /
+  POKéMON / FUITE). The language is the last letter of the game code. French outputs are byte-identical.
+
 ## 2.1.0-rc.4 (candidate, not published)
 
 - Move details now open with **L held** (instead of Y) on every move bar (Platinum, Black / Black 2,

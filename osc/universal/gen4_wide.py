@@ -8,8 +8,8 @@ greffe au gestionnaire d'interruptions comme la bascule automatique) :
 
 * lit l'OAM du bas a chaque VBlank et reconnait la page par la geometrie (gen4_bar.classify : badge 32 x 16 de
   priorite 1 -> page des attaques ; icone 32 x 32 de priorite 1 -> page de commandes ; curseur = 4 coins 16 x 16) ;
-* page de commandes : art du menu D (data/wide_d_bar.json) aux couleurs HGSS, choix suivi sur le curseur du bas,
-  le message du jeu (BG1) visible dans le panneau par la fenetre 0 ;
+* page de commandes : art du menu D (data/wide_d_bar.json) aux couleurs HGSS, libelles dans la langue de la ROM
+  (labels.py), choix suivi sur le curseur du bas, le message du jeu (BG1) visible dans le panneau par la fenetre 0 ;
 * page des attaques : chaque nom est reconnu a l'empreinte de ses pixels (gen4_names) -> nom de la ROM redessine
   en police OSC (oscfont, style des libelles ATTAQUE / FUITE) et couleur de son type ; nom non reconnu -> pixels du
   jeu recopies, couleur neutre ; PP, badge et curseur recopies du bas ;

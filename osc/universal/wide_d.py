@@ -8,6 +8,8 @@ etude-menu-noire/maquette_d2.py + donnees_d2.py) : une seule barre de 32 x 6 cas
 cadre gris, panneau de message sombre a gauche, 4 pastilles ATTAQUE / SAC / POKEMON / FUITE a droite ; 77 tuiles
 uniques, 2 palettes (rangees 18-20 / 21-23) ; la selection reecrit 4 couleurs de la pastille choisie (+1 neutre) : vive et contour blanc, les autres attenuees.
 La zone de texte du jeu (colonnes 1-14, rangees 19-22) n'a pas d'entree : le message du jeu y reste.
+Les quatre libelles sont redessines a la conversion dans la langue de la ROM (labels.py : FIGHT / BAG / POKeMON /
+RUN en anglais...) ; l'art fige en francais reste la reference (francais redessine identique a l'octet).
 
 Sur Noire :
   * calque BG2 du haut (actif mais vide en combat) : tuiles au bloc 6 (96 Ko, libres), carte au bloc 20
