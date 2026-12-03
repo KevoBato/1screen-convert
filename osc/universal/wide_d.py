@@ -120,11 +120,16 @@ class WideD:
     scratch: int = 0                       # Etat 2 : tampon du panneau (bss de l'overlay hote)
     actor_global: int = 0                  # Etat 2 : adresse de la variable du module de combat (pointeur + moves[0])
     lang: str = "fr"                       # langue des libelles du menu (labels.lang_of du code du jeu)
+    style: str = "osc"                     # "noire" : DA de Noire / Blanche (noire_da.py) ; "osc" : barres OSC
 
 
-def data(lang: str = "fr"):
-    """(tuiles, cases, palettes, selection) du menu D, libelles dans la langue `lang` (labels.py)."""
+def data(lang: str = "fr", style: str = "osc"):
+    """(tuiles, cases, palettes, selection) du menu D, libelles dans la langue `lang` (labels.py) ; style "noire" :
+    menu de noire_da.py (palettes 11-15, une par plaque)."""
     from . import labels
+    if style == "noire":
+        from . import noire_da
+        return noire_da.menu(lang)[:4]
     d = labels.bar(lang)
     tiles = bytes(32) + bytes.fromhex(d["tiles"])                 # tuile 0 : transparente
     cells = []
@@ -138,8 +143,11 @@ def data(lang: str = "fr"):
     return tiles, cells, palettes, d["select"]
 
 
-def panel() -> int:
+def panel(style: str = "osc") -> int:
     """Teinte (BGR555) du panneau de message, donnee au fond de la boite du jeu."""
+    if style == "noire":
+        from . import noire_da
+        return noire_da.PLATE
     return json.loads(DATA.read_text(encoding="utf-8"))["panel"]
 
 
@@ -171,7 +179,7 @@ def prepare(arm9: bytes, base: int, family: str = "Black/White"):
     if arm9[site:site + 4] != v.key_word:
         return None
     ptr = _bg_ptr(arm9, base, v)
-    return WideD(site, ptr, v) if ptr else None
+    return WideD(site, ptr, v, style="noire" if v is BW else "osc") if ptr else None
 
 
 def hook_word(spec: WideD, at: int, hook: int) -> bytes:
@@ -191,7 +199,8 @@ def _words16(values):
 
 # ------------------------------------------------------------------------------------------------ programme
 def source(irq_addr: int, auto, spec: WideD) -> str:
-    tiles, cells, palettes, select = data(spec.lang)
+    tiles, cells, palettes, select = data(spec.lang, spec.style)
+    pal_words, n_sel = len(palettes) // 2, len(select[0])
     ids = auto.ids
     id_tests = f"cmp r0, #{ids[0]}\n" + "".join(f"        cmpne r0, #{i}\n" for i in ids[1:])
     remap = ", ".join(hex(a | b << 8 | c << 16 | d << 24) for a, b, c, d in spec.variant.remap)
@@ -489,7 +498,7 @@ menu_step:
 ms_pal:
         ldr r0, =PALSAVE
         ldr r1, ={pal_base:#x}
-        mov r2, #16
+        mov r2, #{pal_words}
         bl copy_words
         ldr r1, =MSTATE
         ldr r0, [r1, #24]
@@ -515,7 +524,7 @@ ms_want:
         str r3, [r1, #20]
         ldr r0, ={pal_base:#x}
         ldr r1, =PALSAVE
-        mov r2, #16
+        mov r2, #{pal_words}
         bl copy_words
         ldr r0, ={BOX_FILL:#x}
         ldrh r0, [r0]
@@ -579,17 +588,17 @@ write_palettes:
         push {{lr}}
         ldr r0, =PALDATA
         ldr r1, ={pal_base:#x}
-        mov r2, #16
+        mov r2, #{pal_words}
         bl copy_words
         ldr r0, ={BOX_FILL:#x}
-        ldr r1, ={panel():#x}
+        ldr r1, ={panel(spec.style):#x}
         strh r1, [r0]
         bl selection
         ldr r1, =SELDATA
-        mov r2, #20
+        mov r2, #{4 * n_sel}
         mla r1, r0, r2, r1
         ldr r2, ={pal_base:#x}
-        mov r3, #5
+        mov r3, #{n_sel}
 wp_sel:
         ldr r0, [r1], #4
         mov r4, r0, lsr #16
@@ -834,7 +843,7 @@ UWSAVE: .space 256
 REMAPTAB: .word {remap}
 PALDATA: .word {_words16(palettes)}
 SELDATA: .word {", ".join(hex(w) for w in sel_words)}
-PALSAVE: .space 64
+PALSAVE: .space {4 * pal_words}
 ZONE:   .word {_words16(zone)}
 ENTRIES: .word {_words16(entries)}
 BG1SAVE: .space {2 * len(zone) + 2 * (len(zone) % 2)}
@@ -903,15 +912,22 @@ AB_EARLY = 44                              # au-dela : le panneau (y 44) serait 
 AB_VCOUNT = 40                             # avant le panneau de details (y 51) et la languette (y 132)
 
 
+def _bar_style(spec: WideD):
+    """Module du dessin de la barre des attaques : noire_da (Noire / Blanche) ou attack_bar."""
+    from . import attack_bar, noire_da
+    return noire_da if spec.style == "noire" else attack_bar
+
+
 def _ab_data(spec: WideD) -> str:
     from . import attack_bar as ab
-    uniq, slots = ab.art()
-    blits = [v for b in ab.blits() for v in b]
+    st = _bar_style(spec)
+    uniq, slots = st.art()
+    blits = [v for b in st.blits() for v in b]
     base = [0] * 16
-    for i, c in {**ab.COLOURS, **ab.CAT_COLOURS}.items():
+    for i, c in {**st.COLOURS, **ab.CAT_COLOURS}.items():
         base[i] = c
     raw = b"".join(uniq)
-    return f"""ABSTATE: .word 0, 0, 0, 0, 1, 0, 0
+    return f"""ABSTATE: .word 0, 0, 0, 0, 1, 0, 0{", 1" if st is not ab else ""}
 ABSAVE: .word 0, 0, 0, 0, 0
 BADGE_T: .word 0, 0, 0, 0, 0, 0, 0, 0
 TYPES:  .word 0, 0, 0, 0
@@ -932,20 +948,148 @@ NUMBUF: .word 0
 {_det_data() if spec.details else ""}"""
 
 
+def _ab_pills_osc(ab, c) -> str:
+    """Barres OSC (attack_bar) : palettes des pastilles, vive et contour blanc si choisie, attenuee sinon."""
+    return f"""        sub r7, r5, #1
+        ldr r0, [r9, r7, lsl #2]
+        mov r8, r0
+        ldr r1, =ABSTATE
+        ldr r1, [r1, #20]
+        cmp r1, r7
+        bne abc_unsel
+        ldr r1, ={ab.WHITE:#x}
+        strh r1, [r6, #{2 * ab.I_OUTLINE}]
+        strh r0, [r6, #{2 * ab.I_SHADE}]
+        mov r2, #31
+        bl mix
+        strh r0, [r6, #{2 * ab.I_FILL}]
+        mov r0, r8
+        ldr r1, ={ab.WHITE:#x}
+        mov r2, #128
+        bl mix
+        strh r0, [r6, #{2 * ab.I_HI}]
+        ldr r0, ={ab.CURSOR:#x}
+        strh r0, [r6, #{2 * ab.I_CUR}]
+        ldr r0, ={c[ab.I_DARK]:#x}
+        strh r0, [r6, #{2 * ab.I_CUROUT}]
+        b abc_pnext
+abc_unsel:
+        ldr r1, ={ab.DIM:#x}
+        mov r2, #{ab.UNSEL_DIM}
+        bl mix
+        strh r0, [r6, #{2 * ab.I_FILL}]
+        mov r11, r0
+        mov r0, r8
+        mov r1, #0
+        mov r2, #166
+        bl mix
+        strh r0, [r6, #{2 * ab.I_OUTLINE}]
+        mov r0, r11
+        mov r1, #0
+        mov r2, #64
+        bl mix
+        strh r0, [r6, #{2 * ab.I_SHADE}]
+        mov r0, r11
+        ldr r1, ={ab.WHITE:#x}
+        mov r2, #46
+        bl mix
+        strh r0, [r6, #{2 * ab.I_HI}]
+        ldr r0, ={c[ab.I_FRAME]:#x}
+        strh r0, [r6, #{2 * ab.I_CUR}]
+        strh r0, [r6, #{2 * ab.I_CUROUT}]
+"""
+
+
+def _ab_plates(st) -> str:
+    """Noire : palettes des plaques (r5 = 1-4, r6 = palette, r9 = TYPES) : la choisie allumee a sa couleur avec ses
+    crochets roses, les autres sombres cerclees de leur couleur, crochets = fond (noire_da.plate_colours)."""
+    def mix(idx, other, t):
+        return f"""        mov r0, r8
+        {"mov r1, #0" if other == 0 else f"ldr r1, ={other:#x}"}
+        mov r2, #{t}
+        bl mix
+        strh r0, [r6, #{2 * idx}]
+"""
+    return f"""        sub r7, r5, #1
+        ldr r8, [r9, r7, lsl #2]
+        ldr r1, =ABSTATE
+        ldr r1, [r1, #20]
+        cmp r1, r7
+        bne abc_unsel
+{mix(st.I_RIM_HI, st.WHITE, st.SEL_RIM_HI)}{mix(st.I_RIM_LO, st.WHITE, st.SEL_RIM_LO)}{mix(st.I_FILL_HI, 0, st.SEL_FILL_HI)}{mix(st.I_MESH, 0, st.SEL_MESH)}{mix(st.I_FILL_LO, 0, st.SEL_FILL_LO)}        ldr r0, ={st.PINK:#x}
+        strh r0, [r6, #{2 * st.I_MARK}]
+        b abc_pnext
+abc_unsel:
+{mix(st.I_RIM_HI, st.WHITE, st.UNSEL_RIM_HI)}        strh r8, [r6, #{2 * st.I_RIM_LO}]
+        ldr r0, ={st.PLATE:#x}
+        strh r0, [r6, #{2 * st.I_FILL_HI}]
+        strh r0, [r6, #{2 * st.I_FILL_LO}]
+        ldr r0, ={st.PLATE_MESH:#x}
+        strh r0, [r6, #{2 * st.I_MESH}]
+        ldr r0, ={st.BG:#x}
+        strh r0, [r6, #{2 * st.I_MARK}]
+"""
+
+
+def _ab_free2(st) -> str:
+    """Noire : 2e index libre du badge (apres r2 = le 1er) -> ABSTATE + 28, couleur du bord de l'onglet ; r0 =
+    ABSTATE, r10 = ABPAL ; garde r2 ; detruit r1, r3, ip (noire_da.free_indices, meme ordre d'ecriture)."""
+    return f"""        mov r3, r2
+        cmp r7, #0
+        beq abf2_set
+        ldr r1, =COUNTS
+abf2_l:
+        add r3, r3, #1
+        cmp r3, #16
+        movge r3, r2
+        bge abf2_set
+        ldr ip, [r1, r3, lsl #2]
+        cmp ip, #0
+        bne abf2_l
+abf2_set:
+        str r3, [r0, #28]
+        ldr ip, ={st.SILVER:#x}
+        mov r3, r3, lsl #1
+        strh ip, [r10, r3]
+"""
+
+
+def _ab_badge_row0(st) -> str:
+    """Noire : rangee 0 du badge (octets 0-3 des tuiles 0-3) : index 0 -> 2e index libre (bord de l'onglet) ;
+    r6 = octet, r7 = valeur lue, r8 = octet ecrit, r2 = 1er index libre ; detruit r3."""
+    return """        cmp r6, #128
+        bhs abg_r0done
+        and r3, r6, #31
+        cmp r3, #4
+        bhs abg_r0done
+        ldr r3, =ABSTATE
+        ldr r3, [r3, #28]
+        and r8, r7, #15
+        cmp r8, #0
+        moveq r8, r3
+        mov r7, r7, lsr #4
+        cmp r7, #0
+        moveq r7, r3
+        orr r8, r8, r7, lsl #4
+abg_r0done:
+"""
+
+
 def _ab_code(spec: WideD) -> str:
     """Barre des attaques : page des attaques du bas (BG0 du bas defile de 256) sans echange ; la fenetre
     bitmap de BG2 du bas (noms, PP), les badges (sprites 32 x 16) et le curseur (sprite 4) sont recopies et
     recolores sur BG2 du haut, rangees 16-23 (attack_bar.py)."""
     from . import attack_bar as ab
+    st = _bar_style(spec)
     bld = (EVB << 8 | EVA) << 16 | 0x3946
     bg2cnt = MAP_BLOCK << 8 | CHAR_BLOCK << 2
     map_base = 0x06000000 + MAP_BLOCK * 0x800
-    badge0 = ab.badge_slots()[0] * 32
-    box_row0 = min(ab.box_slots()) // 32
-    box_col0 = min(ab.box_slots()) % 32
-    box_rows = len({s // 32 for s in ab.box_slots()})
-    box_cols = len({s % 32 for s in ab.box_slots()})
-    c = ab.COLOURS
+    badge0 = st.badge_slots()[0] * 32
+    box_row0 = min(st.box_slots()) // 32
+    box_col0 = min(st.box_slots()) % 32
+    box_rows = len({s // 32 for s in st.box_slots()})
+    box_cols = len({s % 32 for s in st.box_slots()})
+    c = st.COLOURS
     return f"""
         .pool
 
@@ -1536,7 +1680,7 @@ abc_f:
         mov r2, #1
 abc_free:
         str r2, [r0, #16]
-        ldr r3, ={c[ab.I_PANEL]:#x}
+{_ab_free2(st) if st is not ab else ""}        ldr r3, ={c[ab.I_PANEL]:#x}
         mov r2, r2, lsl #1
         strh r3, [r10, r2]
 abc_nextk:
@@ -1553,54 +1697,7 @@ abc_pal:
         bl copy_words
         cmp r5, #0
         beq abc_pnext
-        sub r7, r5, #1
-        ldr r0, [r9, r7, lsl #2]
-        mov r8, r0
-        ldr r1, =ABSTATE
-        ldr r1, [r1, #20]
-        cmp r1, r7
-        bne abc_unsel
-        ldr r1, ={ab.WHITE:#x}
-        strh r1, [r6, #{2 * ab.I_OUTLINE}]
-        strh r0, [r6, #{2 * ab.I_SHADE}]
-        mov r2, #31
-        bl mix
-        strh r0, [r6, #{2 * ab.I_FILL}]
-        mov r0, r8
-        ldr r1, ={ab.WHITE:#x}
-        mov r2, #128
-        bl mix
-        strh r0, [r6, #{2 * ab.I_HI}]
-        ldr r0, ={ab.CURSOR:#x}
-        strh r0, [r6, #{2 * ab.I_CUR}]
-        ldr r0, ={c[ab.I_DARK]:#x}
-        strh r0, [r6, #{2 * ab.I_CUROUT}]
-        b abc_pnext
-abc_unsel:
-        ldr r1, ={ab.DIM:#x}
-        mov r2, #{ab.UNSEL_DIM}
-        bl mix
-        strh r0, [r6, #{2 * ab.I_FILL}]
-        mov r11, r0
-        mov r0, r8
-        mov r1, #0
-        mov r2, #166
-        bl mix
-        strh r0, [r6, #{2 * ab.I_OUTLINE}]
-        mov r0, r11
-        mov r1, #0
-        mov r2, #64
-        bl mix
-        strh r0, [r6, #{2 * ab.I_SHADE}]
-        mov r0, r11
-        ldr r1, ={ab.WHITE:#x}
-        mov r2, #46
-        bl mix
-        strh r0, [r6, #{2 * ab.I_HI}]
-        ldr r0, ={c[ab.I_FRAME]:#x}
-        strh r0, [r6, #{2 * ab.I_CUR}]
-        strh r0, [r6, #{2 * ab.I_CUROUT}]
-abc_pnext:
+{_ab_plates(st) if st is not ab else _ab_pills_osc(ab, c)}abc_pnext:
         add r5, r5, #1
         cmp r5, #5
         blt abc_pal
@@ -1629,7 +1726,7 @@ abg_l:
         cmp r3, #0
         moveq r3, r2
         orr r8, r8, r3, lsl #4
-        mov r3, r6, lsr #5
+{_ab_badge_row0(st) if st is not ab else ""}        mov r3, r6, lsr #5
         and r7, r6, #31
         cmp r3, #4
         addge r3, r3, #28
@@ -2218,7 +2315,7 @@ dt_end:
 def build(irq_addr: int, auto, spec: WideD, base: int):
     """(programme, adresse de l'accroche des touches selon la variante)."""
     blob, syms = armasm.assemble_symbols(source(irq_addr, auto, spec), base)
-    return blob + data(spec.lang)[0], syms["key_hook" if spec.variant.key_kind == "arm" else "key_hook_thumb"]
+    return blob + data(spec.lang, spec.style)[0], syms["key_hook" if spec.variant.key_kind == "arm" else "key_hook_thumb"]
 
 
 def bl(at: int, target: int) -> int:
