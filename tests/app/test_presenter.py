@@ -245,11 +245,11 @@ class FinalReview(unittest.TestCase):
 
     def test_version_label_is_the_same_everywhere(self):
         from osc.app import APP_VERSION, CANDIDATE_ID, version_line
-        self.assertEqual((APP_VERSION, CANDIDATE_ID), ("2.1.0-rc.4", "OSC-V2-1-RC4"))
-        self.assertIn("2.1.0-rc.4", version_line())
+        self.assertEqual((APP_VERSION, CANDIDATE_ID), ("2.1.0-rc.5", "OSC-V2-1-RC5"))
+        self.assertIn("2.1.0-rc.5", version_line())
         self.assertIn("pre-version publique", version_line())
         info = pr.Presenter.informations()
-        self.assertIn("2.1.0-rc.4", info["version"])
+        self.assertIn("2.1.0-rc.5", info["version"])
         self.assertIn("pré-version publique", info["version"])
 
 

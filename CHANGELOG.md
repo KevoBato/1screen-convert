@@ -7,8 +7,26 @@
   non-German, non-Italian ROM, including romhacks built on a US ROM), LUCHAR / MOCHILA / POKéMON / HUIR,
   KAMPF / BEUTEL / POKéMON / FLUCHT, LOTTA / STRUMENTI / POKéMON / FUGA; French unchanged (ATTAQUE / SAC /
   POKéMON / FUITE). The language is the last letter of the game code. French outputs are byte-identical.
+- Conversion errors are no longer a bare "unexpected error": the failure screen, the log, the report and the
+  **Report compatibility** text now carry the error code and a short technical detail (type, message, code line),
+  with every file path removed.
+- HeartGold / SoulSilver dumps without an exact profile (other languages, romhacks): if the one-screen conversion
+  fails, the failure screen offers **Convert with L+R swap** in one click instead of a dead end.
+- **Cancel** no longer leaves the window stuck on "Converting…" (generic route); an internal refusal of the
+  1ScreenHGSS code (`SystemExit`) is now caught and explained.
+- Moon Black 2 (v4.2.3) converts (its ARM9 ends with 12 zero bytes, now kept as is); converted, not played.
+- Windows launchers: the window stays open on an error so the message can be read, and the diagnostic always waits
+  for a key; Python 3.13 / 3.14 are accepted when 3.12 is missing; an `ndspy` installed with `pip --user` is found;
+  a wrong `ndspy` version is reported at once; messages in English with the exact `pip` command to copy.
+- Linux / Steam Deck launcher `1Screen-Convert.sh` (prepared, not tested on Linux); Unix launchers are executable
+  in the zip.
+- README: where the converted `.nds` plays (PC, Android, Miyoo, TrimUI, Anbernic, Odin, Steam Deck) with emulator
+  settings, troubleshooting table, how the project was made (AI-assisted), positioning against emulator companion
+  apps.
+- Checked: 16 personal dumps (French official games, Diamond, English romhacks of HeartGold / SoulSilver,
+  Platinum, Black, Black 2) go through the app's own route, 31 of 31 conversions succeed.
 
-## 2.1.0-rc.4 (candidate, not published)
+## 2.1.0-rc.4 (experimental pre-release)
 
 - Move details now open with **L held** (instead of Y) on every move bar (Platinum, Black / Black 2,
   HeartGold / SoulSilver), shown by an **"L Info"** tab on the bar. While the bar is shown, L is kept from the game

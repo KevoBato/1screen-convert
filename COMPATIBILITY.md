@@ -1,4 +1,4 @@
-# Compatibility (2.1.0-rc.4, experimental pre-release)
+# Compatibility (2.1.0-rc.5, experimental pre-release)
 
 ## Summary of real levels
 
@@ -8,9 +8,9 @@
 | **Code-tested only** | covered by automated tests, never played | Black / Black 2 **triple and rotation battles** (not validated) |
 | **Not tested** | no save to reach it | Platinum trainer and double battles, switching, fainting, losing; fainting and losing in every game |
 | **Starts only** | converted, reached the title, intro or first screen | Renegade Platinum, Platinum Redux, Blaze Black 2 Redux, Sacred Gold, Storm Silver |
-| **Converts only** | file produced, not started | Blaze Black, Moemon Black 2, HeartGold Generations, Diamond FR |
+| **Converts only** | file produced, not started | Blaze Black, Moemon Black 2, Moon Black 2 (since rc.5), HeartGold Generations, Diamond FR |
 | **Fallback L+R** | any other DS game built with Nintendo's SDK, or a supported game whose battle data is not confirmed (other languages, modified hacks) | plain screen swap with L+R, nothing redrawn |
-| **Refused** | identified, not supported, nothing written | Moon Black 2 |
+| **Refused** | identified, not supported, nothing written | none among the dumps tried |
 
 What was actually **played and checked in an emulator** (melonDS 1.1, Windows), and what was not. "Converts" means
 the engine produced a file that passed its 16 checks; it does not mean the game was played.
@@ -59,7 +59,7 @@ plain swap stays.
 | Blaze Black 2 Redux 1.4.1 | Black 2 (US) | `lr-swap` + Gen 5 | Yes | Yes (title, new game) | Not tested (no save) |
 | Blaze Black | Black (US) | `lr-swap` + Gen 5 | Yes | Not tested | Not tested |
 | Moemon Black 2 | Black 2 (US) | `lr-swap` + Gen 5 | Yes | Not tested | Not tested |
-| Moon Black 2 4.2.3 | Black 2 (US) | — | **Refused** (identified, not supported; nothing written) | — | — |
+| Moon Black 2 4.2.3 | Black 2 (US) | `lr-swap` | **Converts** (since rc.5; not started) | — | — |
 | Sacred Gold | HeartGold (US) | `1screenhgss-generic` | Yes | Yes (title, intro) | Not tested (no save) |
 | Storm Silver 1.05 | SoulSilver (US) | `1screenhgss-generic` | Yes | Yes (title, intro) | Not tested (no save) |
 | HeartGold Generations 2.0 | HeartGold (US) | `1screenhgss-generic` | Yes | Not tested | Not tested |

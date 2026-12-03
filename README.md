@@ -1,17 +1,28 @@
-# 1Screen Convert
+# 1Screen Convert: play Pokémon DS games on one screen, on any emulator and any handheld
 
-Play **Nintendo DS games on one screen**, with buttons only: Pokémon HeartGold / SoulSilver, Platinum, Black,
-Black 2, their romhacks, and any other DS game.
+**Single-screen patcher for Nintendo DS Pokémon games and romhacks.** Play Pokémon **HeartGold, SoulSilver,
+Platinum, Black, White, Black 2 and White 2**, and romhacks such as Renegade Platinum, Platinum Redux, Sacred Gold,
+Storm Silver, HeartGold Generations, Blaze Black or Black 2 Redux, **on one screen with buttons only**: battle menu, moves and
+menus come to the top screen by themselves, and L+R swaps screens when you need the other one.
+
+The result is a **normal `.nds` file**, not an app: it plays in **any DS emulator** (DraStic, RetroArch with melonDS
+or DeSmuME, melonDS) on **any device**: Windows, macOS, Linux, Android phones, and single-screen retro handhelds,
+**including non-Android ones** (Miyoo, TrimUI, Anbernic Linux, Steam Deck…).
 
 1Screen Convert takes **your own** DS dump and writes a **new** `.nds` file. Your original file is never modified.
-It comes as a desktop app (Windows and macOS) and a command-line tool (the engine's Python package is `osc`).
+It comes as a desktop app (Windows, macOS, Linux) and a command-line tool (the engine's Python package is `osc`).
 
-> **Status: experimental pre-release `2.1.0-rc.4`.** Played in emulators, not yet tested by many players. Keep a
+**Why a converted ROM?** Companion apps such as [PokeDaisy](https://github.com/lidor30/pokedaisy) run the game
+inside their own Android emulator and add an overlay. 1Screen Convert instead changes the game itself, once, on your
+PC: you keep your favourite emulator, your device and your save, and it also works on romhacks and on handhelds
+that do not run Android.
+
+> **Status: experimental pre-release `2.1.0-rc.5`.** Played in emulators, not yet tested by many players. Keep a
 > copy of your saves. What is checked, game by game: [COMPATIBILITY.md](COMPATIBILITY.md).
 
 **At a glance** (details and exact scope in [COMPATIBILITY.md](COMPATIBILITY.md)):
 
-| | Status in 2.1.0-rc.4 |
+| | Status in 2.1.0-rc.5 |
 |---|---|
 | HeartGold FR, SoulSilver FR | One screen; played in melonDS (SoulSilver experimental). New, experimental and opt-in: a **move bar** on the top screen (HeartGold output `crossover-x9`, SoulSilver output `barre-attaques`), checked in wild battles only |
 | Platinum FR | Battle bar on top: **wild battles checked**; trainer, double battles, switching, fainting **not tested** |
