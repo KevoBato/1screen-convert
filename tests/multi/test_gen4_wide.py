@@ -154,6 +154,18 @@ class RealDumps(unittest.TestCase):
         self.assertEqual(m.r16(0x04000040), w.WIN_CMD[0])
         self.assertEqual(m.r16(0x04000048), w.WININ)
 
+    def test_commands_page_in_other_languages_matches_model(self):
+        """Libelles de la langue demandee (labels.py) : le programme montre l'art du modele de cette langue."""
+        c = setup_rom()
+        for lang in ("en", "it"):
+            spec = w.prepare(c["rom"], c["auto"], lang=lang)
+            m = Machine("c2/pt-cmd", spec=spec)
+            m.irq()
+            buf, slots, rows = g.render_commands(m.sprites(), bytes(m.obj), lang)
+            self.assertEqual(m.tiles(), bytes(buf), lang)
+            self.assertEqual(m.bar_map(), expected_map(slots), lang)
+            self.assertNotEqual(bytes(buf), bytes(g.render_commands(m.sprites(), bytes(m.obj))[0]), lang)
+
     def test_leave_restores_everything(self):
         m = Machine("c13/pt-att")
         before = (bytes(m.pal[:0x200]), m.r16(0x0400000C), m.mem.read(0x04000000, 4), m.r16(0x04000004),
