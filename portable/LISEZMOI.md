@@ -94,9 +94,9 @@ Codes de sortie : **0** réussite, **1** diagnostic en échec, **2** refus, **3*
 
 | Message | Que faire |
 |---|---|
-| « Python 3.12 introuvable » (code 9) | Définir la variable `OSC_PYTHON` vers un `python.exe` 3.12 qui contient `ndspy` 4.2.0, puis relancer |
-| « Python 3.12 est exige (trouve : 3.13…) » (code 9) | Le lanceur `py` n'a pas de Python 3.12 et le `python` trouvé est d'une autre version : désigner un Python 3.12 par `OSC_PYTHON` |
-| « Dépendance manquante : ndspy » (code 9) | Le Python utilisé n'a pas `ndspy` 4.2.0 : désigner le bon Python par `OSC_PYTHON` |
+| « Python 3.12 introuvable » (code 9) | Installer Python 3.12 ou plus récent depuis python.org (3.13 convient aussi), ou utiliser l'EXE autonome de la page des versions ; sinon définir `OSC_PYTHON` vers un `python.exe` 3.12+ qui contient `ndspy` 4.2.0 |
+| « Python 3.12 est exige (trouve : 3.11…) » (code 9) | Le Python trouvé est trop ancien : installer Python 3.12 ou plus récent, ou désigner un Python 3.12+ par `OSC_PYTHON` |
+| « Dépendance manquante : ndspy » (code 9) | Copier la commande affichée sous le message (`"…python.exe" -m pip install ndspy==4.2.0`), l'exécuter dans un terminal, puis relancer ; un `ndspy` installé avec `pip --user` est trouvé. La fenêtre reste ouverte en cas d'erreur |
 | « tkinter absent » (code 9) | La fenêtre ne peut pas s'ouvrir, mais le mode sans fenêtre fonctionne |
 | « Moteur introuvable » (code 9) | Le dossier `moteur` manque : recopier le dossier complet |
 | Diagnostic : copie de 1ScreenHGSS ou profils en échec | Le dossier `moteur` est incomplet ou modifié : recopier le dossier complet |
