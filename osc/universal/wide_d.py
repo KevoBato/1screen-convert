@@ -117,10 +117,13 @@ class WideD:
     details: int = 0                       # Etat 2 : adresse du bloc details.py (fin de l'overlay hote), 0 sinon
     scratch: int = 0                       # Etat 2 : tampon du panneau (bss de l'overlay hote)
     actor_global: int = 0                  # Etat 2 : adresse de la variable du module de combat (pointeur + moves[0])
+    lang: str = "fr"                       # langue des libelles du menu (labels.lang_of du code du jeu)
 
 
-def data():
-    d = json.loads(DATA.read_text(encoding="utf-8"))
+def data(lang: str = "fr"):
+    """(tuiles, cases, palettes, selection) du menu D, libelles dans la langue `lang` (labels.py)."""
+    from . import labels
+    d = labels.bar(lang)
     tiles = bytes(32) + bytes.fromhex(d["tiles"])                 # tuile 0 : transparente
     cells = []
     for slot, e in enumerate(d["map"]):
@@ -186,7 +189,7 @@ def _words16(values):
 
 # ------------------------------------------------------------------------------------------------ programme
 def source(irq_addr: int, auto, spec: WideD) -> str:
-    tiles, cells, palettes, select = data()
+    tiles, cells, palettes, select = data(spec.lang)
     ids = auto.ids
     id_tests = f"cmp r0, #{ids[0]}\n" + "".join(f"        cmpne r0, #{i}\n" for i in ids[1:])
     remap = ", ".join(hex(a | b << 8 | c << 16 | d << 24) for a, b, c, d in spec.variant.remap)
@@ -2213,7 +2216,7 @@ dt_end:
 def build(irq_addr: int, auto, spec: WideD, base: int):
     """(programme, adresse de l'accroche des touches selon la variante)."""
     blob, syms = armasm.assemble_symbols(source(irq_addr, auto, spec), base)
-    return blob + data()[0], syms["key_hook" if spec.variant.key_kind == "arm" else "key_hook_thumb"]
+    return blob + data(spec.lang)[0], syms["key_hook" if spec.variant.key_kind == "arm" else "key_hook_thumb"]
 
 
 def bl(at: int, target: int) -> int:

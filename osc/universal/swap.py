@@ -599,6 +599,8 @@ def _attach_wide_d(arm9, layout, overlays, log, rom=None):
     if spec is None:
         log("menu D elargi : non reconnu, echange plein ecran")
         return
+    from . import labels
+    spec = dataclasses.replace(spec, lang=labels.lang_of(layout.code))
     used = [(ram, size + bss) for ram, size, bss, _ in layout.autoload] + list(overlays.values())
     placed = _details_place(rom, spec) if rom is not None else None
     actor = _actor_global(rom, spec, layout.auto) if placed else 0
@@ -615,7 +617,8 @@ def _attach_wide_d(arm9, layout, overlays, log, rom=None):
         log("menu D elargi : ITCM occupee, echange plein ecran")
         return
     layout.auto = candidate
-    log(f"menu D elargi : calque BG2 transparent, lecture des touches a {layout.base + spec.key_site:#010x}")
+    log(f"menu D elargi : calque BG2 transparent, lecture des touches a {layout.base + spec.key_site:#010x}, "
+        f"libelles {spec.lang}")
     if s.details:
         log(f"barre des attaques, details (L) : {len(placed[0])} o a {s.details:#010x} (fin de l'overlay "
             f"{s.variant.host}), tampon {s.scratch:#010x}")
@@ -627,7 +630,7 @@ GEN4_BAR = __import__("os").environ.get("OSC_GEN4_BAR", "1") != "0"   # labo : b
 def _attach_gen4(layout, overlays, log, rom):
     """Barre Gen 4 (Platine) si la ROM fournit police, noms et types, si les donnees tiennent apres l'overlay 14 et
     si le programme tient dans l'ITCM libre ; sinon l'echange plein ecran reste."""
-    from . import gen4_wide
+    from . import gen4_wide, labels
     if not GEN4_BAR:
         log("barre Gen 4 : desactivee (OSC_GEN4_BAR=0), echange plein ecran")
         return
@@ -644,7 +647,8 @@ def _attach_gen4(layout, overlays, log, rom):
     layout.auto = candidate
     lay = gen4_wide.layout_of(spec)
     log(f"barre Gen 4 : programme {ITCM_END - start} o a {start:#010x}, donnees {len(spec.blob)} o a "
-        f"{spec.data:#010x} (fin de l'overlay {spec.host}, jusqu'a {lay.end:#010x})")
+        f"{spec.data:#010x} (fin de l'overlay {spec.host}, jusqu'a {lay.end:#010x}), libelles "
+        f"{labels.lang_of(layout.code)}")
 
 
 def apply(rom_bytes: bytes, log=lambda *_: None) -> tuple:

@@ -134,8 +134,9 @@ def _art_tables(buf: bytes, slots):
     return uniq, src, mp
 
 
-def build_data(table, base: int):
-    """(octets du bloc, Layout) : tampon, zone de travail, art des deux pages, palettes, police, table des noms."""
+def build_data(table, base: int, lang: str = "fr"):
+    """(octets du bloc, Layout) : tampon, zone de travail, art des deux pages (libelles des commandes dans la langue
+    `lang`, labels.py), palettes, police, table des noms."""
     from . import attack_bar as ab
     from . import gen4_bar as g
     from . import gen4_names as gn
@@ -143,7 +144,7 @@ def build_data(table, base: int):
 
     mbuf, mslots = g._base(g.moves_art())
     muniq, msrc, mmap = _art_tables(mbuf, mslots)
-    cbuf, cslots, _ = g.render_commands_art()
+    cbuf, cslots, _ = g.render_commands_art(lang)
     cuniq, csrc, cmap = _art_tables(cbuf, cslots)
     cpal = b"".join(struct.pack("<32H", *(lambda p: p[0] + p[1])(g.commands_palettes(sel))) for sel in range(4))
     base_row = g.themed(ab.palettes(-1, [0] * 4, None, [0] * 16)[0][1])
@@ -250,11 +251,16 @@ def layout_of(spec: Gen4Spec) -> Layout:
 _LAYOUT_CACHE: dict = {}
 
 
-def prepare(rom, auto, host: int = 14, limit_ovl: int = 16, family: str = "Platinum", arm9: bytes = None):
+def prepare(rom, auto, host: int = 14, limit_ovl: int = 16, family: str = "Platinum", arm9: bytes = None,
+            lang: str = None):
     """Gen4Spec pour cette ROM, ou None (fichiers absents, place insuffisante avant l'overlay `limit_ovl`).
-    Sans site de lecture des touches reconnu, la barre reste mais la croix n'est pas traduite."""
+    Sans site de lecture des touches reconnu, la barre reste mais la croix n'est pas traduite. Libelles des
+    commandes : langue `lang`, sinon celle du code du jeu (labels.lang_of)."""
     import ndspy.codeCompression
     from . import gen4_names as gn
+    from . import labels
+    if lang is None:
+        lang = labels.lang_of(getattr(rom, "idCode", b""))
     if arm9 is None:
         arm9 = bytes(ndspy.codeCompression.decompress(rom.arm9))
     key = find_key_site(arm9, rom.arm9RamAddress)
@@ -267,7 +273,7 @@ def prepare(rom, auto, host: int = 14, limit_ovl: int = 16, family: str = "Plati
     if h is None or lim is None:
         return None
     base = (h.ramAddress + len(h.data) + h.bssSize + 31) & ~31
-    blob, lay = build_data(table, base)
+    blob, lay = build_data(table, base, lang)
     if lay.end > lim.ramAddress or h.ramAddress >= lim.ramAddress:
         return None
     _LAYOUT_CACHE[(base, len(blob))] = lay

@@ -347,11 +347,10 @@ def themed(row):
     return out
 
 
-# ---- commandes : art du menu D de Noire (data/wide_d_bar.json), recolore
-def _bar_json():
-    import json
-    import pathlib
-    return json.loads((pathlib.Path(__file__).resolve().parent / "data" / "wide_d_bar.json").read_text())
+# ---- commandes : art du menu D de Noire (data/wide_d_bar.json), recolore ; libelles dans la langue de la ROM
+def _bar_json(lang: str = "fr"):
+    from . import labels
+    return labels.bar(lang)
 
 
 # index des palettes 11 / 12 de la barre de Noire : 1 bord, 2 cadre, 3 cadre clair / bas, 4 panneau, 5 liseré du
@@ -493,20 +492,21 @@ def render_moves(sprites, obj: bytes, objpal: bytes, names=None, style=None, tab
     return bytes(buf), slots, rows
 
 
-def render_commands(sprites, obj: bytes):
-    """Modele, page de commandes -> (tampon, entrees de carte, palettes) ou None. Art du menu D de Noire."""
+def render_commands(sprites, obj: bytes, lang: str = "fr"):
+    """Modele, page de commandes -> (tampon, entrees de carte, palettes) ou None. Art du menu D de Noire,
+    libelles dans la langue `lang` (labels.py)."""
     page, groups, sel = classify(sprites)
     if page != "commands":
         return None
     sel = 0 if sel is None else sel                                  # curseur pas encore affiche : ATTAQUE (jeu)
-    buf, slots, _ = render_commands_art()
+    buf, slots, _ = render_commands_art(lang)
     p11, p12 = commands_palettes(sel)
     return bytes(buf), slots, {PAL_FRAME: p11, PAL_PILL0: p12}
 
 
-def render_commands_art():
+def render_commands_art(lang: str = "fr"):
     """Art de la page de commandes (independant de la selection) -> (tampon, entrees, None)."""
-    d = _bar_json()
+    d = _bar_json(lang)
     tiles = bytes.fromhex(d["tiles"])
     buf = bytearray(ab.SLOTS * 32)
     slots = [0] * ab.SLOTS
