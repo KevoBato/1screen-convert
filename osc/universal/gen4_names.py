@@ -201,19 +201,20 @@ def entries(rom, family: str = "Platinum"):
 PILL_TEXT_W = 84 - 6                          # largeur utile d'une pastille (attack_bar.PW - 6), comme draw_name
 
 
-def table_blob(table, glyphs=None):
+def table_blob(table, glyphs=None, pill_w: int = 84):
     """(octets, liste des glyphes) : table triee {u32 empreinte, u16 decalage du nom, u8 type, u8 0, u16 attaque,
     u16 0} (12 o) puis les noms
     {u8 n, n x (u8 glyphe, u8 x dans la pastille)} ; glyphes = caracteres de la police OSC (12 rangees chacun).
-    Un nom hors police OSC ou trop long garde decalage 0xFFFF (le nom du jeu est recopie)."""
+    Un nom hors police OSC ou trop long garde decalage 0xFFFF (le nom du jeu est recopie). `pill_w` : largeur de
+    la touche (centrage ; gen4_bar.DA.pw)."""
     glyphs = list(glyphs or [])
     head, pool = [], bytearray()
     for e in table:
-        fp = oscfont.fit_place(e.name, PILL_TEXT_W) if e.name else None
+        fp = oscfont.fit_place(e.name, pill_w - 6) if e.name else None
         off = 0xFFFF
         if fp is not None:
             placed, w = fp
-            x0 = (84 - w) // 2
+            x0 = (pill_w - w) // 2
             items = [(ch, x0 + x) for ch, x in placed if ch != " " and any(oscfont.rows(ch))]
             for ch, _ in items:
                 if ch not in glyphs:

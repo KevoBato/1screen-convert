@@ -18,6 +18,7 @@ Ce module est le MODELE (reference des tests du programme ARM) : `parse`, `class
 """
 from __future__ import annotations
 
+import dataclasses
 import struct
 
 from . import attack_bar as ab
@@ -391,9 +392,12 @@ TEXT_STYLES = {
 TEXT_STYLE = "ombre"
 
 
-def draw_name(buf, text, rect, style=None):
-    """Nom en police OSC (libelles du menu D), centre en largeur, ligne de base des libelles. False si hors police."""
+def draw_name(buf, text, rect, style=None, da=None):
+    """Nom en police OSC (libelles du menu D), centre en largeur, ligne de base des libelles. False si hors police.
+    `da` : dessin de la barre (encres du nom, DA.name_body / name_rim) ; None = OSC."""
     edge, body, rim = TEXT_STYLES[style or TEXT_STYLE]
+    if da is not None and da.name != "osc":
+        body, rim = da.name_body, da.name_rim
     rx, ry, rw, rh = rect
     r = oscfont.fit(text, rw - 6, edge=edge)
     if r is None:
@@ -422,20 +426,23 @@ def type_colour(osc_type: int) -> int:
     return ab.TYPE_COLOURS[osc_type] if 0 <= osc_type < len(ab.TYPE_COLOURS) else ab.DIM
 
 
-def render_moves(sprites, obj: bytes, objpal: bytes, names=None, style=None, table=None):
+def render_moves(sprites, obj: bytes, objpal: bytes, names=None, style=None, table=None, da=None):
     """Modele, page des attaques -> (tampon 256 tuiles, entrees de carte, palettes {rangee: 16 couleurs}) ou None.
     `table` : {empreinte: gen4_names.Entry} (table construite a la conversion) : nom reconnu -> nom de la ROM en
     police OSC et couleur de son type ; non reconnu -> pixels du nom du jeu recopies, couleur neutre (DIM).
-    Sans table (maquettes) : `names` (4 noms) et couleur du badge."""
+    Sans table (maquettes) : `names` (4 noms) et couleur du badge. `da` : dessin de la barre (da_of), OSC par
+    defaut."""
+    d = da or da_of("osc")
     page, cells, sel = classify(sprites)
     if page != "moves":
         return None
-    buf, slots = _base(moves_art())
-    types, counts, badge_pal = [], [], []
+    buf, slots = _base(moves_art_of(d))
+    types, empty, counts, badge_pal = [], [], [], []
     for k in range(4):
         c = cells[k] if k < len(cells) else None
         if c is None:
             types.append(EMPTY)
+            empty.append(True)
             counts.append([0] * 16)
             badge_pal.append(None)
             continue
@@ -445,7 +452,7 @@ def render_moves(sprites, obj: bytes, objpal: bytes, names=None, style=None, tab
         colour, n = ab.badge_colour(pix + [0] * (512 - len(pix)), pal)
         counts.append(n)
         badge_pal.append(pal)
-        x0, py0 = ab.PILLS[k]
+        x0, py0 = d.pills[k]
         if table is not None:
             e = table.get(name_hash(c, obj))
             name = e.name if e else None
@@ -453,41 +460,45 @@ def render_moves(sprites, obj: bytes, objpal: bytes, names=None, style=None, tab
         else:
             name = names[k] if names and k < len(names) else None
         types.append(colour)
-        if not (name and draw_name(buf, name, (x0, ab.Y0 + py0, ab.PW, ab.PH), style)):
-            px, bbox = ink(c["names"], obj, NAME_INK)
-            blit_centred(buf, px, bbox, (x0 + 3, ab.Y0 + py0 + 1, ab.PW - 6, ab.PH - 2))
+        empty.append(False)
+        if not (name and draw_name(buf, name, (x0, ab.Y0 + py0, d.pw, d.ph), style, d)):
+            px, bbox = ink(c["names"], obj, d.name_ink)
+            blit_centred(buf, px, bbox, (x0 + 3, ab.Y0 + py0 + 1, d.pw - 6, d.ph - 2))
     s = sel if sel is not None and sel < len(cells) else None
-    pals, free = ab.palettes(s if s is not None else -1, types,
-                             badge_pal[s] if s is not None else None, counts[s] if s is not None else [0] * 16)
+    base = base_row_of(d)
     if s is not None:
         c = cells[s]
-        px, bbox = ink(c["pps"], obj, PP_INK_WHITE)
-        blit_centred(buf, px, bbox, PP_RECT)
+        px, bbox = ink(c["pps"], obj, d.pp_ink)
+        blit_centred(buf, px, bbox, d.pp_rect)
+        badge_row = list(badge_pal[s])
+        free = next((i for i in range(1, 16) if not counts[s][i]), 1)
+        free2 = free
+        if d.badge_row0 >= 0:                                        # rangee 0 du badge = bord de l'onglet
+            free2 = next((i for i in range(free + 1, 16) if not counts[s][i]), free)
+            badge_row[free2] = d.badge_row0
+        badge_row[free] = d.badge_bg
         bp = {(x - c["badge"].x, y - c["badge"].y): v for x, y, v in sprite_pixels(c["badge"], obj)}
-        for k, slot in enumerate(ab.badge_slots()):
+        for k, slot in enumerate(d.badge_slots):
             ty, tx = divmod(k, 4)
             for y in range(8):
                 for x in range(8):
-                    v = bp.get((tx * 8 + x, ty * 8 + y), 0) or free
+                    v = bp.get((tx * 8 + x, ty * 8 + y), 0) or (free2 if k < 4 and y == 0 else free)
                     a = slot * 32 + y * 4 + x // 2
                     buf[a] = (buf[a] & 0xF0) | v if not x & 1 else (buf[a] & 0x0F) | v << 4
-        pals[0][free] = PAPER                                        # fond du badge = boite blanche (theme HGSS)
-    else:                                                            # case vide ou ANNULER : boite pleine (panneau)
-        for slot in ab.badge_slots():
-            buf[slot * 32:slot * 32 + 32] = bytes([ab.I_PANEL | ab.I_PANEL << 4]) * 32
-        pals[0] = themed(pals[1])                                    # cases du badge = palette du cadre
+    else:                                                            # case vide ou ANNULER
+        if d.fill_empty:                                             # boite pleine (panneau)
+            for slot in d.badge_slots:
+                buf[slot * 32:slot * 32 + 32] = bytes([ab.I_PANEL | ab.I_PANEL << 4]) * 32
+        badge_row = list(base)                                       # cases du badge = palette du cadre
         if sel == 4:
-            px, bbox = ink(cancel_label(sprites), obj, CANCEL_INK)
-            blit_centred(buf, px, bbox, CANCEL_RECT)
+            px, bbox = ink(cancel_label(sprites), obj, d.cancel_ink)
+            blit_centred(buf, px, bbox, d.cancel_rect)
     hl = sel if sel is not None and sel < 4 else None                 # case mise en avant (vide comprise)
-    rows = {PAL_BADGE: pals[0], PAL_FRAME: themed(pals[1])}
+    rows = {PAL_BADGE: badge_row, PAL_FRAME: list(base)}
     for k in range(4):
-        r = themed(pals[2 + k])
-        top, bottom = type_tones(types[k])
-        if k == hl:
-            top, bottom = ab.mix(top, hx("#f8f8f8"), 150), ab.mix(bottom, hx("#f8f8f8"), 120)
-        r[ab.I_OUTLINE], r[ab.I_SHADE], r[ab.I_FILL], r[ab.I_HI] = two_tone(top, bottom, k == hl)
-        r[ab.I_CUR], r[ab.I_CUROUT] = (GOLD_HI, EDGE) if k == hl else (FRAME_HG, FRAME_HG)
+        r = list(base)
+        r[ab.I_OUTLINE], r[ab.I_SHADE], r[ab.I_FILL], r[ab.I_HI] = key_tones_of(d, types[k], k == hl, empty[k])
+        r[ab.I_CUR], r[ab.I_CUROUT] = d.cursor_on if k == hl else (d.cursor_off,) * 2
         rows[PAL_PILL0 + k] = r
     return bytes(buf), slots, rows
 
@@ -554,3 +565,105 @@ def panel_map():
     """Entrees de carte du panneau (rangees attack_bar.PANEL_ROW0..) : palette Gen 4 << 12 | case."""
     uniq, slots, _ = ab.panel_art()
     return [_remap(e) for e in slots]
+
+
+# ------------------------------------------------------------------------------------------------ dessins
+@dataclasses.dataclass(frozen=True)
+class DA:
+    """Dessin de la barre Gen 4, lu par le modele et par le programme ARM (gen4_wide) : « osc » (HeartGold /
+    SoulSilver ; Platine jusqu'a rc.5) ou « platine » (platine_da.py, choix de l'utilisateur 2026-12-03)."""
+    name: str
+    pills: tuple                             # coin de chaque touche, relatif a la barre (x, y)
+    pw: int                                  # largeur, hauteur d'une touche (centrage du nom)
+    ph: int
+    pp_rect: tuple                           # PP du jeu centres dans ce rectangle (ecran)
+    cancel_rect: tuple                       # libelle ANNULER choisi
+    tab_window: tuple                        # fenetre 0 de la page des attaques (WIN0H, WIN0V)
+    badge_slots: tuple                       # 8 cases du badge (rangee du haut, puis du bas)
+    name_ink: dict                           # encres des noms recopies du jeu -> index
+    pp_ink: dict
+    cancel_ink: dict
+    name_body: int                           # index du nom en police OSC : corps, ombre
+    name_rim: int
+    cursor_on: tuple                         # (crochets / curseur, contour) de la case choisie
+    cursor_off: int                          # les memes index sur les autres cases
+    badge_bg: int                            # fond du badge (index libre de sa palette)
+    badge_row0: int                          # rangee 0 du badge (2e index libre), -1 : comme le fond
+    fill_empty: bool                         # aucune attaque choisie : cases du badge remplies (sinon dessin garde)
+
+
+OSC = DA("osc", ab.PILLS, ab.PW, ab.PH, PP_RECT, CANCEL_RECT, TAB_WINDOW, tuple(ab.badge_slots()), NAME_INK,
+         PP_INK_WHITE, CANCEL_INK, ab.I_WHITE, ab.I_DARK, (GOLD_HI, EDGE), FRAME_HG, PAPER, -1, True)
+
+
+def _platine():
+    from . import platine_da as p
+    return DA("platine", p.PILLS, p.MOVE_W, p.KEY_H, p.PP_RECT, p.CANCEL_RECT, p.TAB_WINDOW,
+              tuple(p.badge_slots()), {7: p.I_INK, 8: p.I_INK, 9: p.I_INK_SH}, {1: p.I_DARK, 2: p.I_INK_SH},
+              CANCEL_INK, p.I_INK, p.I_INK_SH, p.CURSOR_ON, p.CURSOR_OFF, p.CREAM, p.EDGE, False)
+
+
+STYLES = ("osc", "platine")
+
+
+def da_of(name: str = "osc") -> DA:
+    if name == "osc":
+        return OSC
+    if name == "platine":
+        return _platine()
+    raise ValueError(f"dessin inconnu : {name!r}")
+
+
+def moves_art_of(d: DA):
+    if d.name == "osc":
+        return moves_art()
+    from . import platine_da as p
+    return p.moves_art()
+
+
+def commands_art_of(d: DA, lang: str = "fr"):
+    """(tampon 256 tuiles, entrees palette << 12 | case) de la page de commandes."""
+    if d.name == "osc":
+        buf, slots, _ = render_commands_art(lang)
+        return buf, slots
+    from . import platine_da as p
+    return p.commands_art(lang)
+
+
+def commands_palettes_of(d: DA, sel):
+    """(palette 9, palette 12) de la page de commandes pour le choix `sel`."""
+    if d.name == "osc":
+        return commands_palettes(sel)
+    from . import platine_da as p
+    return p.commands_palettes(sel)
+
+
+def base_row_of(d: DA):
+    """Rangee de base des palettes de la page des attaques (cadre, touches, badge vide)."""
+    if d.name == "osc":
+        return themed(ab.palettes(-1, [0] * 4, None, [0] * 16)[0][1])
+    from . import platine_da as p
+    return p.base_row()
+
+
+def key_tones_of(d: DA, colour: int, selected: bool, empty: bool = False):
+    """Index 9-12 d'une touche de la page des attaques (OSC : contour, ombre, fond, reflet)."""
+    if d.name == "osc":
+        top, bottom = type_tones(colour)
+        if selected:
+            top, bottom = ab.mix(top, hx("#f8f8f8"), 150), ab.mix(bottom, hx("#f8f8f8"), 120)
+        return two_tone(top, bottom, selected)
+    from . import platine_da as p
+    return p.key_tones(p.EMPTY if empty else colour, selected, empty)
+
+
+def render_commands_da(sprites, obj: bytes, lang: str = "fr", da=None):
+    """Comme render_commands, pour le dessin `da`."""
+    d = da or OSC
+    page, groups, sel = classify(sprites)
+    if page != "commands":
+        return None
+    sel = 0 if sel is None else sel
+    buf, slots = commands_art_of(d, lang)
+    pa, pb = commands_palettes_of(d, sel)
+    return bytes(buf), slots, {PAL_FRAME: pa, PAL_PILL0: pb}

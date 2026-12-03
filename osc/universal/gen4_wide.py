@@ -67,6 +67,7 @@ class Gen4Spec:
     ddata: int = 0                           # details (L) : bloc a la fin de l'overlay `dhost`, 0 = pas de panneau
     dblob: bytes = b""
     dhost: int = 21
+    style: str = "osc"                       # dessin de la barre (gen4_bar.DA) : "osc", "platine" (platine_da.py)
 
 
 # Fin de la mise a jour des touches de Platine (gSystem : maintenues +0x44, appuyees +0x48, repetees +0x4C) :
@@ -134,29 +135,27 @@ def _art_tables(buf: bytes, slots):
     return uniq, src, mp
 
 
-def build_data(table, base: int, lang: str = "fr"):
+def build_data(table, base: int, lang: str = "fr", style: str = "osc"):
     """(octets du bloc, Layout) : tampon, zone de travail, art des deux pages (libelles des commandes dans la langue
-    `lang`, labels.py), palettes, police, table des noms."""
+    `lang`, labels.py), palettes, police, table des noms ; dessin `style` (gen4_bar.DA)."""
     from . import attack_bar as ab
     from . import gen4_bar as g
     from . import gen4_names as gn
     from . import oscfont
 
-    mbuf, mslots = g._base(g.moves_art())
+    d = g.da_of(style)
+    mbuf, mslots = g._base(g.moves_art_of(d))
     muniq, msrc, mmap = _art_tables(mbuf, mslots)
-    cbuf, cslots, _ = g.render_commands_art(lang)
+    cbuf, cslots = g.commands_art_of(d, lang)
     cuniq, csrc, cmap = _art_tables(cbuf, cslots)
-    cpal = b"".join(struct.pack("<32H", *(lambda p: p[0] + p[1])(g.commands_palettes(sel))) for sel in range(4))
-    base_row = g.themed(ab.palettes(-1, [0] * 4, None, [0] * 16)[0][1])
+    cpal = b"".join(struct.pack("<32H", *(lambda p: p[0] + p[1])(g.commands_palettes_of(d, sel))) for sel in range(4))
+    base_row = g.base_row_of(d)
     tp = []
     for t in range(21):
         colour = g.EMPTY if t == 20 else g.type_colour(t)
         for selected in (0, 1):
-            top, bottom = g.type_tones(colour)
-            if selected:
-                top, bottom = ab.mix(top, g.hx("#f8f8f8"), 150), ab.mix(bottom, g.hx("#f8f8f8"), 120)
-            tp += list(g.two_tone(top, bottom, bool(selected)))
-    ntab, glyphs = gn.table_blob(table)
+            tp += list(g.key_tones_of(d, colour, bool(selected), t == 20))
+    ntab, glyphs = gn.table_blob(table, pill_w=d.pw)
     font = b"".join(bytes(oscfont.rows(ch)) for ch in glyphs)
 
     parts = []
@@ -252,10 +251,11 @@ _LAYOUT_CACHE: dict = {}
 
 
 def prepare(rom, auto, host: int = 14, limit_ovl: int = 16, family: str = "Platinum", arm9: bytes = None,
-            lang: str = None):
+            lang: str = None, style: str = None):
     """Gen4Spec pour cette ROM, ou None (fichiers absents, place insuffisante avant l'overlay `limit_ovl`).
     Sans site de lecture des touches reconnu, la barre reste mais la croix n'est pas traduite. Libelles des
-    commandes : langue `lang`, sinon celle du code du jeu (labels.lang_of)."""
+    commandes : langue `lang`, sinon celle du code du jeu (labels.lang_of). Dessin `style` (gen4_bar.DA), sinon
+    celui de la famille (Platine : DA de Platine)."""
     import ndspy.codeCompression
     from . import gen4_names as gn
     from . import labels
@@ -273,7 +273,9 @@ def prepare(rom, auto, host: int = 14, limit_ovl: int = 16, family: str = "Plati
     if h is None or lim is None:
         return None
     base = (h.ramAddress + len(h.data) + h.bssSize + 31) & ~31
-    blob, lay = build_data(table, base, lang)
+    if style is None:
+        style = "platine" if family == "Platinum" else "osc"        # DA de Platine (choix utilisateur 2026-12-03)
+    blob, lay = build_data(table, base, lang, style)
     if lay.end > lim.ramAddress or h.ramAddress >= lim.ramAddress:
         return None
     _LAYOUT_CACHE[(base, len(blob))] = lay
@@ -293,7 +295,7 @@ def prepare(rom, auto, host: int = 14, limit_ovl: int = 16, family: str = "Plati
         else:
             dblob = b""
     return Gen4Spec(base, blob, host, family, key_site=key[0] if key else -1, key_orig=key[1] if key else 0,
-                    ddata=ddata, dblob=dblob)
+                    ddata=ddata, dblob=dblob, style=style)
 
 
 def extend_host(rom, spec: Gen4Spec):
@@ -538,20 +540,65 @@ def source(irq_addr: int, auto, spec: Gen4Spec, entry: str | None = None, rec_ke
     from . import attack_bar as ab
     from . import gen4_bar as g
     lay = layout_of(spec)
+    d = g.da_of(spec.style)
     wt, ht = _wh_tables()
     W = lay.work
-    pills = ", ".join(f"{x}, {ab.Y0 + y - g.ab.REGION_Y + g.TEXT_DY - 3}" for x, y in ab.PILLS)
-    pill_rects = ", ".join(f"{x + 3}, {ab.Y0 + y + 1}, {ab.PW - 6}, {ab.PH - 2}" for x, y in ab.PILLS)
-    badge_slots = ", ".join(str(s * 32) for s in ab.badge_slots())
+    pills = ", ".join(f"{x}, {ab.Y0 + y - g.ab.REGION_Y + g.TEXT_DY - 3}" for x, y in d.pills)
+    pill_rects = ", ".join(f"{x + 3}, {ab.Y0 + y + 1}, {d.pw - 6}, {d.ph - 2}" for x, y in d.pills)
+    badge_slots = ", ".join(str(s * 32) for s in d.badge_slots)
     name_ink = [0] * 16
-    for k, v in g.NAME_INK.items():
+    for k, v in d.name_ink.items():
         name_ink[k] = v
     pp_ink = [0] * 16
-    for k, v in g.PP_INK_WHITE.items():
+    for k, v in d.pp_ink.items():
         pp_ink[k] = v
     cancel_ink = [0] * 16
-    for k, v in g.CANCEL_INK.items():
+    for k, v in d.cancel_ink.items():
         cancel_ink[k] = v
+    fill_empty = f"""        ldr r5, ={(ab.I_PANEL | ab.I_PANEL << 4) * 0x01010101:#x}
+        mov r6, #0
+mr_fill:
+        ldr r0, =BADGESLOT
+        ldr r0, [r0, r6, lsl #2]
+        ldr r1, ={lay.scratch:#x}
+        add r0, r0, r1
+        mov r1, #8
+mr_fword:
+        str r5, [r0], #4
+        subs r1, r1, #1
+        bne mr_fword
+        add r6, r6, #1
+        cmp r6, #8
+        blt mr_fill
+""" if d.fill_empty else ""
+    free2 = f"""        ldr r2, =COUNTS
+        mov r4, r10
+bc_free2:
+        add r4, r4, #1
+        cmp r4, #16
+        movge r4, r10
+        bge bc_f2
+        ldr r0, [r2, r4, lsl #2]
+        cmp r0, #0
+        bne bc_free2
+bc_f2:
+        ldr r0, ={d.badge_row0:#x}
+        add r1, r7, r4, lsl #1
+        strh r0, [r1]
+""" if d.badge_row0 >= 0 else ""
+    fill_reg = """        mov ip, r10
+        cmp r11, #4
+        cmplt r9, #4
+        movlt ip, r4
+        ands r2, r1, #15
+        moveq r2, ip
+        movs r3, r1, lsr #4
+        moveq r3, ip
+""" if d.badge_row0 >= 0 else """        ands r2, r1, #15
+        moveq r2, r10
+        movs r3, r1, lsr #4
+        moveq r3, r10
+"""
     ids = auto.ids
     head = entry if entry is not None else _entry_platinum(irq_addr, auto, spec)
     return head + f"""
@@ -1319,11 +1366,11 @@ db_noprev:
 db_bit:
         mov r7, #1
         tst r4, r7, lsl r6
-        movne r2, #{ab.I_WHITE}
+        movne r2, #{d.name_body}
         bne db_put
         tst r5, r7, lsl r6
         beq db_bnext
-        mov r2, #{ab.I_DARK}
+        mov r2, #{d.name_rim}
 db_put:
         add r0, r10, r8, lsl #5
         add r0, r0, r6
@@ -1425,22 +1472,7 @@ mr_zero:
         mov r1, r7
         mov r2, #32
         bl copy32
-        ldr r5, ={(ab.I_PANEL | ab.I_PANEL << 4) * 0x01010101:#x}
-        mov r6, #0
-mr_fill:
-        ldr r0, =BADGESLOT
-        ldr r0, [r0, r6, lsl #2]
-        ldr r1, ={lay.scratch:#x}
-        add r0, r0, r1
-        mov r1, #8
-mr_fword:
-        str r5, [r0], #4
-        subs r1, r1, #1
-        bne mr_fword
-        add r6, r6, #1
-        cmp r6, #8
-        blt mr_fill
-        cmp r11, #4
+{fill_empty}        cmp r11, #4
         bne mr_pals
         ldr r0, ={W + VARS + 0x20:#x}
         ldr r1, =CANCELINK
@@ -1487,9 +1519,9 @@ mr_prow:
         ldrh r0, [r2, #6]
         strh r0, [r1, #{2 * ab.I_HI}]
         cmp r8, r11
-        ldreq r0, ={g.GOLD_HI:#x}
-        ldreq r2, ={g.EDGE:#x}
-        ldrne r0, ={g.FRAME_HG:#x}
+        ldreq r0, ={d.cursor_on[0]:#x}
+        ldreq r2, ={d.cursor_on[1]:#x}
+        ldrne r0, ={d.cursor_off:#x}
         movne r2, r0
         strh r0, [r1, #{2 * ab.I_CUR}]
         strh r2, [r1, #{2 * ab.I_CUROUT}]
@@ -1554,7 +1586,7 @@ bc_found:
         mov r1, r7
         mov r2, #32
         bl copy32
-        ldr r0, ={g.PAPER:#x}
+{free2}        ldr r0, ={d.badge_bg:#x}
         add r1, r7, r10, lsl #1
         strh r0, [r1]
         mov r11, #0
@@ -1570,11 +1602,7 @@ bc_byte:
         cmp r0, r8
         movhs r1, #0
         ldrlob r1, [r0]
-        ands r2, r1, #15
-        moveq r2, r10
-        movs r3, r1, lsr #4
-        moveq r3, r10
-        orr r2, r2, r3, lsl #4
+{fill_reg}        orr r2, r2, r3, lsl #4
         strb r2, [r5, r9]
         add r9, r9, #1
         cmp r9, #32
@@ -1754,13 +1782,13 @@ bs_same:
         strh r0, [ip, #0x1A]
         cmp r4, #2
         ldreq r0, ={WIN_CMD[0]:#x}
-        ldrne r0, ={g.TAB_WINDOW[0]:#x}
+        ldrne r0, ={d.tab_window[0]:#x}
         strh r0, [ip, #0x40]
         ldr r0, ={WIN_BAR[0]:#x}
         strh r0, [ip, #0x42]
         cmp r4, #2
         ldreq r0, ={WIN_CMD[1]:#x}
-        ldrne r0, ={g.TAB_WINDOW[1]:#x}
+        ldrne r0, ={d.tab_window[1]:#x}
         strh r0, [ip, #0x44]
         ldr r0, ={WIN_BAR[1]:#x}
         strh r0, [ip, #0x46]
@@ -1951,8 +1979,8 @@ CANCELINK: .word {_bytes_words(cancel_ink)}
         .align 4
 PILLPOS: .word {pills}
 PILLRECT: .word {pill_rects}
-PPRECT: .word {g.PP_RECT[0]}, {g.PP_RECT[1]}, {g.PP_RECT[2]}, {g.PP_RECT[3]}
-CANCELRECT: .word {g.CANCEL_RECT[0]}, {g.CANCEL_RECT[1]}, {g.CANCEL_RECT[2]}, {g.CANCEL_RECT[3]}
+PPRECT: .word {d.pp_rect[0]}, {d.pp_rect[1]}, {d.pp_rect[2]}, {d.pp_rect[3]}
+CANCELRECT: .word {d.cancel_rect[0]}, {d.cancel_rect[1]}, {d.cancel_rect[2]}, {d.cancel_rect[3]}
 BADGESLOT: .word {badge_slots}
 STATE:  .word 0x300, 0, 1, 0
 G_MODE: .word 0
@@ -1995,7 +2023,7 @@ def _det_source(spec) -> str:
     py = ab.PANEL_Y
     pbadge = ab.panel_slots(ab.P_BADGE, 32)
     pcat = ab.panel_slots(ab.P_CAT, 24)[0] * 32
-    bar_badge = ab.badge_slots()
+    bar_badge = list(g.da_of(spec.style).badge_slots)
     lay = layout_of(spec)
     text, label, shadow = g.PANEL_INK
     badge_pairs = ", ".join(f"{b * 32}, {q * 32}" for b, q in zip(bar_badge, pbadge))

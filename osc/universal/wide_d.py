@@ -120,7 +120,7 @@ class WideD:
     scratch: int = 0                       # Etat 2 : tampon du panneau (bss de l'overlay hote)
     actor_global: int = 0                  # Etat 2 : adresse de la variable du module de combat (pointeur + moves[0])
     lang: str = "fr"                       # langue des libelles du menu (labels.lang_of du code du jeu)
-    style: str = "osc"                     # "noire" : DA de Noire / Blanche (noire_da.py) ; "osc" : barres OSC
+    style: str = "osc"                     # "noire" : DA de Noire (noire_da.py, BW et B2W2) ; "osc" : barres OSC
 
 
 def data(lang: str = "fr", style: str = "osc"):
@@ -179,7 +179,7 @@ def prepare(arm9: bytes, base: int, family: str = "Black/White"):
     if arm9[site:site + 4] != v.key_word:
         return None
     ptr = _bg_ptr(arm9, base, v)
-    return WideD(site, ptr, v, style="noire" if v is BW else "osc") if ptr else None
+    return WideD(site, ptr, v, style="noire") if ptr else None          # Noire / Blanche et Noire 2 / Blanche 2
 
 
 def hook_word(spec: WideD, at: int, hook: int) -> bytes:

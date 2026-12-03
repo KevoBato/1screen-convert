@@ -25,22 +25,25 @@ def _have():
 _CACHE = {}
 
 
-def setup_rom():
-    if "spec" not in _CACHE:
+def setup_rom(style: str = "osc"):
+    """ROM, bascule, table des noms et Gen4Spec du dessin `style` (« osc » : dessin teste ici ; « platine » :
+    test_platine_da)."""
+    if "rom" not in _CACHE:
         import ndspy.codeCompression
         import ndspy.rom
         rom = ndspy.rom.NintendoDSRom.fromFile(ROM)
         arm9 = bytes(ndspy.codeCompression.decompress(rom.arm9))
         auto = swap.find_auto("CPU", arm9, rom.arm9RamAddress)
-        spec = w.prepare(rom, auto)
         table = {e.hash: e for e in gn.entries(rom)}
-        _CACHE.update(rom=rom, auto=auto, spec=spec, table=table)
-    return _CACHE
+        _CACHE.update(rom=rom, auto=auto, table=table)
+    if ("spec", style) not in _CACHE:
+        _CACHE[("spec", style)] = w.prepare(_CACHE["rom"], _CACHE["auto"], style=style)
+    return dict(_CACHE, spec=_CACHE[("spec", style)])
 
 
 class Machine:
-    def __init__(self, dump, keys=0x3FF, dispcnt_b=0x00010010, spec=None):
-        c = setup_rom()
+    def __init__(self, dump, keys=0x3FF, dispcnt_b=0x00010010, spec=None, style="osc"):
+        c = setup_rom(spec.style if spec is not None else style)
         self.auto, self.spec = c["auto"], spec or c["spec"]
         if spec is not None:
             w._LAYOUT_CACHE.setdefault((spec.data, len(spec.blob)), w.layout_of(c["spec"]))
@@ -158,7 +161,7 @@ class RealDumps(unittest.TestCase):
         """Libelles de la langue demandee (labels.py) : le programme montre l'art du modele de cette langue."""
         c = setup_rom()
         for lang in ("en", "it"):
-            spec = w.prepare(c["rom"], c["auto"], lang=lang)
+            spec = w.prepare(c["rom"], c["auto"], lang=lang, style="osc")
             m = Machine("c2/pt-cmd", spec=spec)
             m.irq()
             buf, slots, rows = g.render_commands(m.sprites(), bytes(m.obj), lang)
