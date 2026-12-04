@@ -2,7 +2,7 @@
 
 1Screen Convert transforme **votre propre** ROM Nintendo DS en une copie qui se joue sur **un seul écran**. Le fichier d'origine n'est jamais modifié : le résultat est un nouveau fichier.
 
-> **Candidate de pré-version 2.1.0-rc.5** (`OSC-V2-1-RC5`). L'ergonomie n'a pas encore été essayée par des joueurs. La validation globale du produit n'est pas prononcée. English guide: `README.md`.
+> **Candidate de pré-version 2.1.0-rc.6** (`OSC-V2-1-RC6`). L'ergonomie n'a pas encore été essayée par des joueurs. La validation globale du produit n'est pas prononcée. English guide: `README.md`.
 
 ## Ce qui est pris en charge
 
@@ -21,6 +21,8 @@ Le détail, sortie par sortie, est dans **`COMPATIBILITE.md`**.
 | `lr-swap` | tout autre jeu DS du SDK Nintendo : Platine, Noire/Blanche, Noire 2/Blanche 2, romhacks, jeux non Pokémon | **L+R** montre l'autre écran. **Platine** : en combat, barre sur l'écran du haut (commandes, attaques, **L** maintenu pour les détails, languette « L Info ») ; sac, équipe et cible en plein écran. **Noire/Blanche, Noire 2/Blanche 2** : menu de combat et barre des attaques sur l'écran du haut ; sac, équipe, menu X et écran de sauvegarde viennent en haut |
 
 Ce qui a vraiment été vérifié (melonDS 1.1) : barre Platine en **combats sauvages seulement** (dresseur, double, changement de Pokémon, K.O. non testés) ; Noire / Noire 2 en combat simple, et en double sur Noire 2 ; **combats triples et rotatifs non validés** (testés par le code seulement) ; **romhacks vérifiés au démarrage seulement**. Tout autre jeu, ou un jeu dont les données de combat ne sont pas confirmées (autres langues, hacks modifiés), reçoit **seulement l'échange L+R**. Tableau complet : `COMPATIBILITY.md` sur le dépôt GitHub.
+
+Depuis la rc.6, les barres de combat du haut reprennent le style de l'écran du bas de chaque jeu (formes et couleurs redessinées par 1Screen Convert, aucun graphisme du jeu n'est fourni) : plaques hexagonales sombres pour Noire / Blanche et Noire 2 / Blanche 2, touches crème en relief sur fond vert pour Platine, et pour les sorties expérimentales HeartGold `crossover-x9` / SoulSilver `barre-attaques`, touches bicolores et cartes blanc et beige sur fond crème, page des commandes comprise. Le choix est marqué par des crochets, comme dans le jeu.
 
 Sans référence pour votre fichier exact, le moteur le convertit deux fois et vérifie que les deux résultats sont identiques. Les fichiers illisibles et les ROM déjà converties sont refusés, avec une explication.
 

@@ -17,14 +17,14 @@ inside their own Android emulator and add an overlay. 1Screen Convert instead ch
 PC: you keep your favourite emulator, your device and your save, and it also works on romhacks and on handhelds
 that do not run Android.
 
-> **Status: experimental pre-release `2.1.0-rc.5`.** Played in emulators, not yet tested by many players. Keep a
+> **Status: experimental pre-release `2.1.0-rc.6`.** Played in emulators, not yet tested by many players. Keep a
 > copy of your saves. What is checked, game by game: [COMPATIBILITY.md](COMPATIBILITY.md).
 
 **At a glance** (details and exact scope in [COMPATIBILITY.md](COMPATIBILITY.md)):
 
-| | Status in 2.1.0-rc.5 |
+| | Status in 2.1.0-rc.6 |
 |---|---|
-| HeartGold FR, SoulSilver FR | One screen; played in melonDS (SoulSilver experimental). New, experimental and opt-in: a **move bar** on the top screen (HeartGold output `crossover-x9`, SoulSilver output `barre-attaques`), checked in wild battles only |
+| HeartGold FR, SoulSilver FR | One screen; played in melonDS (SoulSilver experimental). New, experimental and opt-in: a **battle bar** (command page and moves, in the game's own bottom-screen style) on the top screen (HeartGold output `crossover-x9`, SoulSilver output `barre-attaques`), checked in wild battles only |
 | Platinum FR | Battle bar on top: **wild battles checked**; trainer, double battles, switching, fainting **not tested** |
 | Black FR, Black 2 FR | Battle menu, move bar, details: single battles checked (doubles checked on Black 2); **triple and rotation battles not validated** (code-tested only) |
 | Romhacks | Converted; **only checked to start** (title, intro or first screen); battles not played |
@@ -61,6 +61,12 @@ transparent; the move page becomes a bar over the scene (names and PP copied fro
 coloured by move type), and holding **L** shows the move's details (power, accuracy, category, description) in the
 game's own font and language, read from your ROM when converting. Nothing from the game is shipped with this tool.
 In double battles, the bar follows the Pokémon that is choosing; the target page keeps the game's screen.
+
+Each game's battle bars follow the look of that game's own bottom screen, redrawn by 1Screen Convert with simple
+shapes and measured colours (nothing from the game is copied into this tool): dark hexagonal plates for Black /
+White and Black 2 / White 2, raised cream-labelled keys on green for Platinum, two-tone keys and white-and-beige
+move cards on cream for the experimental HeartGold / SoulSilver outputs. The chosen key or move is marked with
+brackets, as in the games.
 
 What the verified HeartGold FR output (`crossover-x7`) changes:
 
@@ -163,9 +169,10 @@ paths) to `reports\`. An existing file is never overwritten.
 - Platinum battle bar (experimental): checked on French Platinum in wild battles only. Trainer battles, double
   battles, switching Pokémon, fainting and losing were not reached. Bag, party and target pages use the full-screen
   swap. A move name the bar does not recognise keeps the game's own pixels. `OSC_GEN4_BAR=0` turns the bar off.
-- HeartGold / SoulSilver move bar (experimental outputs `crossover-x9` and `barre-attaques`, French dumps only): checked
-  in wild battles in melonDS; trainer and double battles, fainting and capture with the bar not tested; not tried on
-  DeSmuME. Its code lives at the top of the game's main memory arena (the default x7 output is unchanged); wireless
+- HeartGold / SoulSilver battle bar (experimental outputs `crossover-x9` and `barre-attaques`, French dumps only:
+  command page drawn over the x7 menu, then the move bar): checked in wild battles in melonDS. On arriving at the
+  command menu, the first D-pad press is sometimes ignored, as on the x7 output itself. Trainer and double battles,
+  fainting and capture with the bar not tested; not tried on DeSmuME. Its code lives at the top of the game's main memory arena (the default x7 output is unchanged); wireless
   play, the Pokéwalker and trades were not tested with it, so use the default output for those.
 - Romhacks (Renegade Platinum, Platinum Redux, Blaze Black 2 Redux, Sacred Gold, Storm Silver…): converted and
   checked to start only; no battle was played. Moon Black 2 converts since 2.1.0-rc.5 (not played).

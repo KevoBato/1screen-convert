@@ -1,6 +1,26 @@
 # Changelog
 
-## 2.1.0-rc.5 (candidate, not published)
+## 2.1.0-rc.6 (candidate, not published)
+
+- Battle bars on the top screen are now drawn in the style of each game's own bottom screen (original shapes and
+  measured colours, drawn by 1Screen Convert; no game graphics are shipped):
+  - **Black / White and Black 2 / White 2**: dark background, hexagonal move plates ringed in the move's type
+    colour, pink brackets and a lit plate on the choice; the move's type badge and PP sit in the "L Info" tab above
+    the bar, and the four moves use the whole width.
+  - **Platinum**: green background, raised keys with a cream label and a coloured lip, big red brackets on the
+    choice; type badge and PP in the "L Info" tab.
+  - **HeartGold / SoulSilver** (experimental outputs `crossover-x9` and `barre-attaques` only): cream background
+    with green bands, two-tone command keys, move cards framed in the type colour (white for the name, beige
+    band), a box with the game's type badge and PP, red brackets on the choice. These outputs now also draw the
+    **command page** (FIGHT / BAG / POKéMON / RUN) over the x7 menu, with the game's message on the left; the D-pad
+    is the x7 menu's own.
+- Default outputs are unchanged byte for byte: HeartGold x7 `a558ec7e`, SoulSilver `13faa035`. New checksums for
+  the experimental HeartGold `crossover-x9` (`1ccd9aed…`) and SoulSilver `barre-attaques` (`e184ab2a…`) outputs.
+- Checked in melonDS 1.1, wild battles, on Black, Black 2, Platinum, HeartGold and SoulSilver (French dumps):
+  command page, moves, **L** details, L+R, a used move and the next turn. Trainer and double
+  battles were not replayed with the new look.
+
+## 2.1.0-rc.5 (experimental pre-release)
 
 - Battle command menu drawn by 1Screen Convert (Platinum, Black / White, Black 2 / White 2) now speaks the ROM's
   language instead of always French: FIGHT / BAG / POKéMON / RUN (English, and any non-French, non-Spanish,

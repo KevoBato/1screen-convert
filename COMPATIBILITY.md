@@ -1,4 +1,4 @@
-# Compatibility (2.1.0-rc.5, experimental pre-release)
+# Compatibility (2.1.0-rc.6, experimental pre-release)
 
 ## Summary of real levels
 
@@ -41,8 +41,9 @@ The same results are kept in machine-readable form in `compat/compatibility-data
 Platinum battle bar: the bottom screen draws move names as sprites; the bar recognises each name from its pixels
 (with your ROM's own font and texts, read when converting) and redraws it in the same lettering as ATTAQUE / FUITE.
 An unrecognised name keeps the game's own pixels. Set `OSC_GEN4_BAR=0` before converting to keep the plain screen
-swap. HeartGold FR / SoulSilver FR get the same kind of move bar as **separate experimental outputs** (`crossover-x9`,
-`barre-attaques`): checked in melonDS in wild battles (moves, type colours, PP, L details, cancel, a used move,
+swap. HeartGold FR / SoulSilver FR get the same kind of battle bar as **separate experimental outputs** (`crossover-x9`,
+`barre-attaques`), drawn in their own bottom-screen style since rc.6, command page included: checked in melonDS in
+wild battles (command page, moves, type colours, PP, empty slot, L details, cancel, a used move and the next turn,
 L+R to the game's own page, flee); trainer and double battles not tested. The default outputs (x7, SoulSilver)
 are unchanged byte for byte.
 

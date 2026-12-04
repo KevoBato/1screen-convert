@@ -3,7 +3,7 @@
 1Screen Convert turns **your own** Nintendo DS dump into a copy that plays on **one screen**. The original
 file is never modified: the result is a new file. (Guide en français : `LISEZMOI.md`.)
 
-> **Pre-release candidate 2.1.0-rc.5** (`OSC-V2-1-RC5`). Played in emulators, not yet tested by many players.
+> **Pre-release candidate 2.1.0-rc.6** (`OSC-V2-1-RC6`). Played in emulators, not yet tested by many players.
 > Keep a copy of your saves.
 
 ## Supported games

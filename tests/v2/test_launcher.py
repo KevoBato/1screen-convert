@@ -52,7 +52,7 @@ class Launcher(unittest.TestCase):
     def test_the_diagnostic_passes_in_a_unicode_folder_with_spaces(self):
         code, text = launch(self.pkg / "Diagnostic-1Screen-Convert.cmd", (), self.with_python(), self.pkg)
         self.assertEqual(code, 0, text)
-        self.assertIn("OSC-V2-1-RC5", text)
+        self.assertIn("OSC-V2-1-RC6", text)
         self.assertIn("[OK] Dossier de donnees", text)
         self.assertNotIn("ECHEC", text)
 
@@ -67,7 +67,7 @@ class Launcher(unittest.TestCase):
     def test_the_version(self):
         code, text = launch(self.cmd, ("--version",), self.with_python(), self.pkg)
         self.assertEqual(code, 0, text)
-        self.assertIn("2.1.0-rc.5", text)
+        self.assertIn("2.1.0-rc.6", text)
 
     def test_it_works_from_another_folder_and_another_current_directory(self):
         elsewhere = self.fresh_dir("autre emplacement é") / "copie"
