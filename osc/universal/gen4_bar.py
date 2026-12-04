@@ -571,7 +571,8 @@ def panel_map():
 @dataclasses.dataclass(frozen=True)
 class DA:
     """Dessin de la barre Gen 4, lu par le modele et par le programme ARM (gen4_wide) : « osc » (HeartGold /
-    SoulSilver ; Platine jusqu'a rc.5) ou « platine » (platine_da.py, choix de l'utilisateur 2026-12-03)."""
+    SoulSilver ; Platine jusqu'a rc.5), « platine » (platine_da.py, choix de l'utilisateur 2026-12-03) ou « hgss »
+    (hgss_da.py, variantes HeartGold crossover-x9 / SoulSilver barre-attaques, choix de l'utilisateur 2026-12-04)."""
     name: str
     pills: tuple                             # coin de chaque touche, relatif a la barre (x, y)
     pw: int                                  # largeur, hauteur d'une touche (centrage du nom)
@@ -590,6 +591,8 @@ class DA:
     badge_bg: int                            # fond du badge (index libre de sa palette)
     badge_row0: int                          # rangee 0 du badge (2e index libre), -1 : comme le fond
     fill_empty: bool                         # aucune attaque choisie : cases du badge remplies (sinon dessin garde)
+    remap: bool = True                       # croix remappee en 2 x 2 sur la page de commandes (False : le menu
+    #                                          du jeu est deja en 2 x 2, x7 de HeartGold / SoulSilver)
 
 
 OSC = DA("osc", ab.PILLS, ab.PW, ab.PH, PP_RECT, CANCEL_RECT, TAB_WINDOW, tuple(ab.badge_slots()), NAME_INK,
@@ -603,7 +606,14 @@ def _platine():
               CANCEL_INK, p.I_INK, p.I_INK_SH, p.CURSOR_ON, p.CURSOR_OFF, p.CREAM, p.EDGE, False)
 
 
-STYLES = ("osc", "platine")
+def _hgss():
+    from . import hgss_da as h
+    return DA("hgss", h.PILLS, h.MOVE_W, h.KEY_H, h.PP_RECT, h.CANCEL_RECT, h.TAB_WINDOW,
+              tuple(h.badge_slots()), {7: h.I_INK, 8: h.I_INK, 9: h.I_INK_SH}, {1: h.I_INK, 2: h.I_INK_SH},
+              CANCEL_INK, h.I_INK, h.I_INK_SH, h.CURSOR_ON, h.CURSOR_OFF, h.PAPER, -1, False, False)
+
+
+STYLES = ("osc", "platine", "hgss")
 
 
 def da_of(name: str = "osc") -> DA:
@@ -611,14 +621,26 @@ def da_of(name: str = "osc") -> DA:
         return OSC
     if name == "platine":
         return _platine()
+    if name == "hgss":
+        return _hgss()
     raise ValueError(f"dessin inconnu : {name!r}")
+
+
+def _module(d: DA):
+    """Module du dessin `d` (hors OSC)."""
+    if d.name == "platine":
+        from . import platine_da as p
+        return p
+    if d.name == "hgss":
+        from . import hgss_da as h
+        return h
+    raise ValueError(f"dessin inconnu : {d.name!r}")
 
 
 def moves_art_of(d: DA):
     if d.name == "osc":
         return moves_art()
-    from . import platine_da as p
-    return p.moves_art()
+    return _module(d).moves_art()
 
 
 def commands_art_of(d: DA, lang: str = "fr"):
@@ -626,24 +648,21 @@ def commands_art_of(d: DA, lang: str = "fr"):
     if d.name == "osc":
         buf, slots, _ = render_commands_art(lang)
         return buf, slots
-    from . import platine_da as p
-    return p.commands_art(lang)
+    return _module(d).commands_art(lang)
 
 
 def commands_palettes_of(d: DA, sel):
     """(palette 9, palette 12) de la page de commandes pour le choix `sel`."""
     if d.name == "osc":
         return commands_palettes(sel)
-    from . import platine_da as p
-    return p.commands_palettes(sel)
+    return _module(d).commands_palettes(sel)
 
 
 def base_row_of(d: DA):
     """Rangee de base des palettes de la page des attaques (cadre, touches, badge vide)."""
     if d.name == "osc":
         return themed(ab.palettes(-1, [0] * 4, None, [0] * 16)[0][1])
-    from . import platine_da as p
-    return p.base_row()
+    return _module(d).base_row()
 
 
 def key_tones_of(d: DA, colour: int, selected: bool, empty: bool = False):
@@ -653,8 +672,8 @@ def key_tones_of(d: DA, colour: int, selected: bool, empty: bool = False):
         if selected:
             top, bottom = ab.mix(top, hx("#f8f8f8"), 150), ab.mix(bottom, hx("#f8f8f8"), 120)
         return two_tone(top, bottom, selected)
-    from . import platine_da as p
-    return p.key_tones(p.EMPTY if empty else colour, selected, empty)
+    m = _module(d)
+    return m.key_tones(m.EMPTY if empty else colour, selected, empty)
 
 
 def render_commands_da(sprites, obj: bytes, lang: str = "fr", da=None):

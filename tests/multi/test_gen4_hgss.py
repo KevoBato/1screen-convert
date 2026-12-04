@@ -17,7 +17,9 @@ from tests.multi import armsim
 
 X7 = os.environ.get("OSC_HG_X7", "")                    # sortie x7 a558ec7e (privee, labo)
 DUMPS = os.environ.get("OSC_HG_DUMPS", "")              # hg-att.ram / .vram / .pal (prives, labo)
-X9_SHA = "8543d7315640244ddabec160b8cf968346a2fa5b12924a7ce3e09f67df5730e3"
+X9_SHA = "1ccd9aed9154a800af0dd07e9d11c2d9750931a4a6dd96b7a54a438b5a95858a"     # DA HG / SS (hgss_da)
+DA = g.da_of("hgss")
+COMMAND_DUMPS = {0: "hg-cmd-attaque", 1: "hg-cmd-sac", 2: "hg-cmd-pokemon", 3: "hg-cmd-fuite"}   # releve HGCMD-2
 ARENA_LO_SEEN = 0x023C0130                              # bas de l'arene principale releve en combat (x7)
 
 
@@ -163,13 +165,13 @@ class Patch(unittest.TestCase):
 class Machine:
     """Programme HG a sa vraie adresse, RAM / VRAM / OAM / palettes d'une vraie copie en combat."""
 
-    def __init__(self):
+    def __init__(self, name="hg-att"):
         c = setup()
         p, s = c["plan"], c["sites"]
         self.p, self.s, self.c = p, s, c
-        ram = bytearray(pathlib.Path(f"{DUMPS}/hg-att.ram").read_bytes())
-        vram = pathlib.Path(f"{DUMPS}/hg-att.vram").read_bytes()
-        pal = pathlib.Path(f"{DUMPS}/hg-att.pal").read_bytes()
+        ram = bytearray(pathlib.Path(f"{DUMPS}/{name}.ram").read_bytes())
+        vram = pathlib.Path(f"{DUMPS}/{name}.vram").read_bytes()
+        pal = pathlib.Path(f"{DUMPS}/{name}.pal").read_bytes()
         ram[p.base - 0x02000000:p.base - 0x02000000 + len(p.image)] = p.image
         self.mem = armsim.Mem()
         self.itcm = self.mem.add(0x01FF8000, 0x8000, "itcm")
@@ -226,7 +228,8 @@ class RealDump(unittest.TestCase):
         m = Machine()
         m.irq()
         sprites = g.parse(bytes(m.oam[0x400:0x800]))
-        buf, slots, rows = g.render_moves(sprites, bytes(m.obj), bytes(m.pal0[0x600:0x800]), table=m.c["table"])
+        buf, slots, rows = g.render_moves(sprites, bytes(m.obj), bytes(m.pal0[0x600:0x800]), table=m.c["table"],
+                                          da=DA)
         self.assertEqual(m.tiles(), bytes(buf))
         self.assertEqual(m.bar_map(), [0 if e == 0 else (e >> 12) << 12 | (1 + s) for s, e in enumerate(slots)])
         for r, colours in rows.items():
@@ -286,8 +289,71 @@ class RealDump(unittest.TestCase):
         self.assertFalse(any(m.vram[a:a + ab.PANEL_SLOTS * 2]))
 
 
+def _have_command_dumps():
+    return _have_rom() and bool(DUMPS) and all(os.path.exists(os.path.join(DUMPS, f"{n}.ram"))
+                                               for n in COMMAND_DUMPS.values())
+
+
+@unittest.skipUnless(_have_command_dumps(), "copies memoire HeartGold de la page de commandes absentes (labo prive)")
+class RealCommandPage(unittest.TestCase):
+    """Page de commandes (menu x7 du crochet) : la barre HG / SS est dessinee par-dessus, au pixel pres du modele."""
+
+    def test_each_choice_matches_the_model(self):
+        for sel, name in COMMAND_DUMPS.items():
+            m = Machine(name)
+            m.irq()
+            sprites = g.parse(bytes(m.oam[0x400:0x800]))
+            self.assertEqual(g.classify(sprites)[::2], ("commands", sel), name)
+            buf, slots, rows = g.render_commands_da(sprites, bytes(m.obj), "fr", DA)
+            got = m.tiles()
+            for s_, e in enumerate(slots):
+                if e:
+                    self.assertEqual(got[s_ * 32:s_ * 32 + 32], buf[s_ * 32:s_ * 32 + 32], (name, s_))
+            self.assertEqual(m.bar_map(), [0 if e == 0 else (e >> 12) << 12 | (1 + s_) for s_, e in enumerate(slots)])
+            for r, colours in rows.items():
+                self.assertEqual(m.row(r)[1:], list(colours)[1:], (name, r))
+            self.assertEqual(m.mem.read(m.p_sym("G_MODE"), 4), 2, name)
+            self.assertEqual(m.r16(0x0400000C), w.BG2CNT, name)
+
+    def test_the_game_message_window_and_the_x7_grid_hidden(self):
+        m = Machine("hg-cmd-attaque")
+        m.irq()
+        self.assertEqual((m.r16(0x04000040), m.r16(0x04000044)), w.WIN_CMD)   # fenetre 0 : message du jeu
+        self.assertEqual(m.r16(0x04000048), w.WININ)                          # fenetre 1 : sans BG1 ni sprites
+        self.assertEqual(m.mem.read(0x04000000, 4) & 0x6000, 0x6000)
+
+    def test_the_cross_is_not_remapped(self):
+        import dataclasses
+        import types
+        c = setup()
+        s = c["sites"]
+        auto = types.SimpleNamespace(ids=(12,), table=0, entries=0)
+        kw = dict(entry=gh.entry(s.irq_addr, s.config), rec_key=gh.rec_key(0x02000000))
+        self.assertEqual(c["plan"].spec.style, "hgss")
+        self.assertNotIn("=REMAP", w.source(s.irq_addr, auto, c["plan"].spec, **kw))
+        self.assertIn("=REMAP", w.source(s.irq_addr, auto, dataclasses.replace(c["plan"].spec, style="platine"), **kw))
+
+    def test_lr_on_the_command_page_keeps_the_bar(self):
+        m = Machine("hg-cmd-sac")
+        m.irq()
+        m.mem.write(0x04000130, 0x0FF, 2)
+        m.irq()
+        m.mem.write(0x04000130, 0x3FF, 2)
+        m.irq()
+        self.assertEqual(m.mem.read(m.p_sym("G_MODE"), 4), 2)
+        self.assertTrue(any(m.bar_map()))
+
+    def test_outside_battle_the_command_page_is_left_alone(self):
+        m = Machine("hg-cmd-fuite")
+        m.mem.write(m.s.config["app_callback"], m.s.config["ov12_hi"] + 0x100, 4)
+        before = m.tiles()
+        m.irq()
+        self.assertEqual(m.tiles(), before)
+        self.assertEqual(m.mem.read(m.p_sym("G_MODE"), 4), 0)
+
+
 SS_OUT = os.environ.get("OSC_SS_OUT", "")             # sortie SoulSilver 13faa035 (privee, labo)
-SS_BAR_SHA = "791fbc21795f1556f5c5ef6b525831e5e72031231366088d33d88b00a964a69f"
+SS_BAR_SHA = "e184ab2a6984b683671ff9cf3a382c3d74c9e93e1fdd04374e86e5a3e78e75a9"
 
 
 class SoulSilverOption(unittest.TestCase):

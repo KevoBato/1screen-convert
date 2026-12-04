@@ -1,4 +1,5 @@
-# Variante du profil IPKF-f0901656 : x7, plus la barre des attaques sur l'ecran du haut (barre Gen 4 de Platine).
+# Variante du profil IPKF-f0901656 : x7, plus la barre de combat sur l'ecran du haut (barre Gen 4 de Platine), dans
+# la DA de l'ecran du bas de HG / SS (hgss_da.py, variante 1 choisie par l'utilisateur le 2026-12-04).
 # Jamais active par defaut : il faut --experimental et --variant crossover-x9. x7 reste la sortie par defaut.
 schema = 1
 id = "crossover-x9"
@@ -7,6 +8,7 @@ status = "EXPERIMENTAL"
 input_sha256 = "ee540ea4eff5268e8b7a85bc63db654c627dd82c25ebe921211870646b25356a"
 
 demonstrated = [
+  "melonDS 1.1 (banc HGDA-1, 2026-12-04), combat sauvage : page de commandes dessinee par-dessus le menu x7 (message du jeu a gauche, 4 touches ATTAQUE / SAC / POKeMON / FUITE, crochets rouges sur le choix, curseur du jeu suivi), puis page des attaques (cartes, boite badge + PP, ANNULER) ; tour 2",
   "melonDS 1.1 (banc A0), combat sauvage Route 30 : barre des attaques sur la scene (noms redessines, couleurs des types, PP), croix 2 x 2, ANNULER, case vide",
   "Languette « L Info » au-dessus de la barre ; L maintenue : panneau de details (nom, type, POUVOIR, PRECISION, description du jeu) ; L n'est pas transmise au jeu sur la page des attaques (mode « L = A » sans effet)",
   "Attaque lancee, PP decomptes, retour au menu de combat x7 ; B : retour au menu x7",
@@ -17,7 +19,8 @@ demonstrated = [
 limitations = [
   "Qualifiee sur melonDS 1.1 banc A0 seulement, en combats sauvages du debut de l'aventure (deux Pokemon) ; DeSmuME non essaye.",
   "Combats de dresseur, doubles, K.O. et defaite non essayes avec la barre.",
-  "Le programme et ses donnees (107 Ko) occupent le haut de l'arene principale du SDK, jamais distribue par le jeu au releve (bas de l'arene 0x023C0130) : le haut de l'arene est abaisse a 0x023C5600, il reste environ 21 Ko libres. Une allocation tardive dans l'arene (jeu sans fil, Pokewalker...) n'a pas ete essayee.",
+  "Page de commandes : la croix est celle du menu x7 (non remappee) ; comme sur x7, la premiere pression a l'arrivee sur le menu peut etre sans effet ou suivre la navigation d'origine du jeu (releve sur x7 seul et sur cette variante).",
+  "Le programme et ses donnees (108 Ko) occupent le haut de l'arene principale du SDK, jamais distribue par le jeu au releve (bas de l'arene 0x023C0130) : le haut de l'arene est abaisse a 0x023C5200, il reste environ 20 Ko libres. Une allocation tardive dans l'arene (jeu sans fil, Pokewalker...) n'a pas ete essayee.",
   "La page des attaques est montree sur l'ecran du haut en remettant POWCNT1 apres OneScreen_Frame : l'ecran du bas peut etre montre une fraction d'image au changement de page.",
   "Toutes les limites de crossover-x7 s'appliquent.",
   "Valable uniquement pour cette empreinte d'entree.",
@@ -30,8 +33,8 @@ code_patch_set = "battle-grid-2x2"
 resident_patch_set = "gen4-move-bar"
 
 [output]
-size = 127583432
-sha256 = "8543d7315640244ddabec160b8cf968346a2fa5b12924a7ce3e09f67df5730e3"
+size = 127583944
+sha256 = "1ccd9aed9154a800af0dd07e9d11c2d9750931a4a6dd96b7a54a438b5a95858a"
 
 [ui]
 layer = "osc-gba-compact-grid"

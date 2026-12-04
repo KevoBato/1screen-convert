@@ -14,8 +14,8 @@ gros crochets rouges hors de la touche choisie ; barre opaque, disposition de 48
     details), plus de boite a droite ; ANNULER choisi : son libelle dans l'onglet.
 
 Memes mecanismes que gen4_bar / gen4_wide (zone rangees 16-23, palettes 8, 9, 12-15, sprites du bas recopies) :
-seuls l'art, les rectangles, les encres et les couleurs changent (gen4_bar.DA). Les autres jeux Gen 4 (HeartGold /
-SoulSilver) gardent le dessin OSC.
+seuls l'art, les rectangles, les encres et les couleurs changent (gen4_bar.DA). HeartGold / SoulSilver ont leur
+propre dessin (hgss_da.py).
 """
 from __future__ import annotations
 

@@ -1,5 +1,6 @@
-# Variante EXPERIMENTALE du profil SoulSilver IPGF-ba78f6ff : barre des attaques sur l'ecran du haut (barre Gen 4
-# de Platine, comme crossover-x9 pour HeartGold), ajoutee a la sortie du profil 13faa035.
+# Variante EXPERIMENTALE du profil SoulSilver IPGF-ba78f6ff : barre de combat sur l'ecran du haut (barre Gen 4
+# de Platine, comme crossover-x9 pour HeartGold, DA de l'ecran du bas de HG / SS : hgss_da.py, variante 1 choisie par
+# l'utilisateur le 2026-12-04), ajoutee a la sortie du profil 13faa035.
 # Jamais par defaut : la sortie par defaut de SoulSilver reste 13faa035 (profil inchange).
 schema = 1
 id = "barre-attaques"
@@ -8,6 +9,7 @@ status = "EXPERIMENTAL"
 input_sha256 = "bd224ab12e954c6469abcad66415a3dbeda68cebb14f66db4e29f4460f7502ca"
 
 demonstrated = [
+  "melonDS 1.1 (banc SSDA-1 / SSDA-2, 2026-12-04), combat sauvage : page de commandes dessinee par-dessus le menu (message du jeu, 4 touches, crochets rouges sur le choix), page des attaques (cartes, case vide grise, boite badge + PP, ANNULER), L, L+R, attaque lancee et tour 2",
   "melonDS 1.1 (banc A0), combat sauvage Route 30 : barre des attaques sur la scene (noms, couleurs des types dont Plante, PP, case vide)",
   "Languette « L Info » au-dessus de la barre ; L maintenue : panneau de details (Tranch'Herbe : PLANTE, POUVOIR 55, PRECISION 95, description du jeu)",
   "L+R : page native du jeu, L+R de nouveau : la barre ; attaque lancee et retour au menu de combat ; fuite et terrain",
@@ -17,7 +19,8 @@ limitations = [
   "EXPERIMENTAL : SoulSilver FR n'est pas pris en charge officiellement ; cette variante ne l'est pas non plus.",
   "Un seul combat sauvage observe (melonDS 1.1 banc A0, touches postees par un banc automatique) : ni dresseur, ni double, ni K.O., ni capture, ni changement de Pokemon avec la barre.",
   "Non combinee avec le correctif du curseur (curseur-combat) : le menu de combat est celui du profil 13faa035.",
-  "Programme et donnees (107 Ko) dans le haut de l'arene principale du SDK, jamais distribue au releve (bas 0x023C015C) : haut abaisse a 0x023C5600, environ 21 Ko restent libres ; jeu sans fil et Pokewalker non essayes.",
+  "Page de commandes : la croix est celle du menu du profil (non remappee) ; la premiere pression a l'arrivee sur le menu a ete vue sans effet ou suivant la navigation d'origine du jeu (la barre suit le curseur du jeu).",
+  "Programme et donnees (108 Ko) dans le haut de l'arene principale du SDK, jamais distribue au releve (bas 0x023C015C) : haut abaisse a 0x023C5200, environ 20 Ko restent libres ; jeu sans fil et Pokewalker non essayes.",
   "Valable uniquement pour cette empreinte d'entree et la charge utile 1ScreenHGSS v36.",
 ]
 
@@ -25,5 +28,5 @@ limitations = [
 move_bar_set = "gen4-move-bar-ss"
 
 [output]
-size = 127519944
-sha256 = "791fbc21795f1556f5c5ef6b525831e5e72031231366088d33d88b00a964a69f"
+size = 127520456
+sha256 = "e184ab2a6984b683671ff9cf3a382c3d74c9e93e1fdd04374e86e5a3e78e75a9"

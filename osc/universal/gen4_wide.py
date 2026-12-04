@@ -67,7 +67,7 @@ class Gen4Spec:
     ddata: int = 0                           # details (L) : bloc a la fin de l'overlay `dhost`, 0 = pas de panneau
     dblob: bytes = b""
     dhost: int = 21
-    style: str = "osc"                       # dessin de la barre (gen4_bar.DA) : "osc", "platine" (platine_da.py)
+    style: str = "osc"                       # dessin de la barre (gen4_bar.DA) : "osc", "platine", "hgss"
 
 
 # Fin de la mise a jour des touches de Platine (gSystem : maintenues +0x44, appuyees +0x48, repetees +0x4C) :
@@ -318,6 +318,21 @@ def extend_host(rom, spec: Gen4Spec):
 
 
 # ------------------------------------------------------------------------------------------------ programme
+def _remap_source() -> str:
+    """Croix remappee en 2 x 2 sur la page de commandes (r1 = gSystem, r4 libre)."""
+    return f"""        ldr r0, =G_MODE
+        ldr r0, [r0]
+        cmp r0, #2
+        bne kh_out
+        ldr r0, =G_SEL
+        ldr r0, [r0]
+        cmp r0, #4
+        bhs kh_out
+        ldr r4, =REMAP
+        add r4, r4, r0, lsl #2
+{_remap_fields()}"""
+
+
 def _remap_fields() -> str:
     out = []
     for off in KEY_FIELDS:
@@ -1953,17 +1968,7 @@ kh_orig:
         ldr ip, ={spec.key_orig:#x}
         blx ip
         pop {{r1}}
-        ldr r0, =G_MODE
-        ldr r0, [r0]
-        cmp r0, #2
-        bne kh_out
-        ldr r0, =G_SEL
-        ldr r0, [r0]
-        cmp r0, #4
-        bhs kh_out
-        ldr r4, =REMAP
-        add r4, r4, r0, lsl #2
-{_remap_fields()}
+{_remap_source() if d.remap else "@ croix du jeu gardee (menu deja en 2 x 2)"}
 kh_out:
         pop {{r4, lr}}
         bx lr

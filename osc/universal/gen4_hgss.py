@@ -47,6 +47,7 @@ ENTRY = struct.Struct("<III")
 ARENA_HI = 0x023E0000                        # haut de l'arene principale (OS_GetInitArenaHi, Nitro)
 ALIGN = 0x100
 FAMILY = "HeartGold"
+STYLE = "hgss"                               # dessin de la barre (hgss_da.py, choix de l'utilisateur 2026-12-04)
 
 
 class BarError(Exception):
@@ -137,7 +138,9 @@ def rec_key(W: int) -> str:
 
 def entry(irq_addr: int, config: dict) -> str:
     """Entree de l'IRQ : combat (rappel VBlank de gSystem dans l'overlay 12, comme OneScreen_AutoBattle), page des
-    attaques reconnue a la VBlank -> barre et moteur A en haut ; sinon barre effacee et ecran laisse au crochet."""
+    attaques reconnue a la VBlank -> barre et moteur A en haut ; page de commandes (menu x7 du crochet, moteur A
+    deja en haut) -> barre des commandes par-dessus, message du jeu dans le panneau ; sinon barre effacee et ecran
+    laisse au crochet."""
     E, V, H = gw.EARLY_LINE, gw.VCOUNT_LINE, gw.HOLD
     return f"""
 @ HeartGold / SoulSilver : barre des attaques (gen4_hgss)
@@ -214,14 +217,12 @@ classify_now:
         ldr r2, =G_UNK
         cmp r0, #3
         beq page_moves
+        cmp r0, #2
+        beq page_cmds
         ldr r3, [r2]
         add r3, r3, #1
         str r3, [r2]
         mov r5, #0
-        cmp r0, #2
-        ldreq r1, =STATE
-        streq r5, [r1, #4]
-        beq dec_store
         cmp r3, #{H}
         bge dec_store
         ldr r1, =G_MODE
@@ -229,6 +230,10 @@ classify_now:
         cmp r1, #0
         movne r5, #5
         b dec_store
+page_cmds:
+        ldr r1, =STATE
+        mov r3, #0
+        str r3, [r1, #4]
 page_moves:
         mov r3, #0
         str r3, [r2]
@@ -255,6 +260,7 @@ dec_apply:
         tst r0, #1
         beq leave
         cmp r5, #3
+        cmpne r5, #2
         beq vb_page
         cmp r5, #5
         bne vb_off
@@ -323,17 +329,17 @@ def _assemble(sites: Sites, base: int, rom):
     table = gn.entries(rom, FAMILY)
     probe_spec = gw.Gen4Spec(0, b"", 12, FAMILY, ddata=0)
     # tailles : programme (independant des adresses, a quelques litteraux pres -> marge), donnees, details
-    data_blob, _ = gw.build_data(table, 0x02000000)
+    data_blob, _ = gw.build_data(table, 0x02000000, style=STYLE)
     det_blob, _ = gw.build_details(rom, 0x02000000, gd.HEARTGOLD)
     prog_room = 0x3000
     data = (base + prog_room + 31) & ~31
-    blob, lay = gw.build_data(table, data)
+    blob, lay = gw.build_data(table, data, style=STYLE)
     gw._LAYOUT_CACHE[(data, len(blob))] = lay
     ddata = (lay.end + 31) & ~31
     dblob, dlay = gw.build_details(rom, ddata, gd.HEARTGOLD)
     gw._DLAYOUT_CACHE[(ddata, len(dblob))] = dlay
     spec = gw.Gen4Spec(data, blob, 12, FAMILY, key_site=sites.key_site, key_orig=sites.key_orig, ddata=ddata,
-                       dblob=dblob, dhost=12)
+                       dblob=dblob, dhost=12, style=STYLE)
     src = gw.source(sites.irq_addr, types.SimpleNamespace(ids=(12,), table=0, entries=0), spec, entry=entry(sites.irq_addr, sites.config), rec_key=rec_key(lay.work))
     prog, syms = armasm.assemble_symbols(src, base)
     if len(prog) > prog_room:

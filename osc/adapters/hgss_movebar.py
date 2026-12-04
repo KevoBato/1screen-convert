@@ -43,7 +43,7 @@ PATCH_SETS = {
     GEN4_MOVE_BAR: MoveBarSet(
         requires=X7_OPTIONS,
         base_sha256="a558ec7e74e691a3609db9425d276aedecc7a809e9030dde8561a8ce6418542b",
-        result_sha256="8543d7315640244ddabec160b8cf968346a2fa5b12924a7ce3e09f67df5730e3",
+        result_sha256="1ccd9aed9154a800af0dd07e9d11c2d9750931a4a6dd96b7a54a438b5a95858a",
     ),
 }
 
@@ -52,7 +52,7 @@ SS_PATCH_SETS = {
     GEN4_MOVE_BAR_SS: MoveBarSet(
         requires=(),
         base_sha256="13faa035c9810b640b3cdce1b29d45b1d7eca6919c028d2f01a8bb319c036c5e",
-        result_sha256="791fbc21795f1556f5c5ef6b525831e5e72031231366088d33d88b00a964a69f",
+        result_sha256="e184ab2a6984b683671ff9cf3a382c3d74c9e93e1fdd04374e86e5a3e78e75a9",
     ),
 }
 
