@@ -24,6 +24,18 @@ class DrawingTest(unittest.TestCase):
         self.assertAlmostEqual(small[0][0], rest[1][0])                    # au-dessus du « o », pas du « C »
         self.assertAlmostEqual(small[-1][0] + 10, rest[-1][0] + 30)        # finit avec « Convert »
 
+    def test_every_catalogue_output_has_a_plain_name(self):
+        from osc import compat
+        from osc.registry import Registry
+        from osc.universal import route
+        names = set(route.NAMES)
+        for entry in compat.user_catalog(Registry.load(), include_experimental=True):
+            names |= {o["sortie"] for o in entry["sorties"]}
+        for name in names:
+            self.assertNotEqual(gui4.output_label(name), name, name)
+        self.assertEqual(gui4.output_label("lr-swap"), "L+R screen swap")
+        self.assertEqual(gui4.output_label("unknown-output"), "unknown-output")
+
     def test_outline_offsets_fill_a_thick_ring(self):
         self.assertEqual(len(gui4.ring(9)), 48)
         self.assertEqual(len(gui4.ring(2)), 16)

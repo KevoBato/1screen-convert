@@ -54,6 +54,19 @@ HORIZON = 0.64
 BADGE = {"ok": "ok", "warn": "run", "run": "run", "err": "err", "idle": "idle"}
 REGIONS_EN = {"Allemagne": "Germany", "Etats-Unis": "USA", "Italie": "Italy", "Japon": "Japan", "Coree": "Korea",
               "Espagne": "Spain", "inconnue": "unknown region"}
+# Noms lisibles des sorties (docs/fr/ENGINE.md, README.md) ; le nom technique reste visible dans le menu.
+OUTPUT_LABELS = {
+    "1screenhgss-generic": "One screen (1ScreenHGSS)",
+    "lr-swap": "L+R screen swap",
+    "crossover-x7": "One screen + GBA-style menus",
+    "crossover-x9": "One screen + battle bar",
+    "barre-attaques": "One screen + battle bar",
+    "crossover-x8": "One screen + auto Pokégear swap",
+    "curseur-combat": "One screen + battle menu fix",
+    "1screenhgss-historique": "One screen, original 1ScreenHGSS look",
+    "1screenhgss-ss-historique": "One screen, original 1ScreenHGSS look",
+    **{f"crossover-x{n}": f"Design draft {n} (work in progress)" for n in range(1, 7)},
+}
 TIPS = ("melonDS: View → Screen sizing → Top only.",
         "Map L+R to one easy button: it swaps the screens.",
         "Copy your .sav next to the new file, with the same name.")
@@ -108,6 +121,11 @@ def logo_layout(measure, x0: float, base: float, big: int, rest: int, small: int
         out.append((sx, y, ch, small))
         sx += width + gap
     return out
+
+
+def output_label(name: str) -> str:
+    """Nom lisible d'une sortie ; un nom inconnu reste tel quel (rien n'est invente)."""
+    return OUTPUT_LABELS.get(name, name)
 
 
 def fit_label(font, text: str, width: int, middle: bool = False) -> str:
@@ -455,13 +473,13 @@ class LauncherView:
         y = px(328 + DY)
         i = c.inspection
         editable = m.output_editable and i is not None and i.supported
-        choice = c.choice.name if c.choice is not None else "—"
-        self._pill("p.output", left, y, px(300), px(46), f"Output: {choice}", self.on_pick_output,
+        choice = output_label(c.choice.name) if c.choice is not None else "Output: —"
+        self._pill("p.output", left, y, px(340), px(46), choice, self.on_pick_output,
                    editable and len(i.outputs) > 1 if i is not None else False)
         folder = m.folder or "Same folder as the ROM"
-        self._pill("p.folder", left + px(312), y, px(300), px(46), "📁 " + folder, self.on_choose_dir, editable,
+        self._pill("p.folder", left + px(352), y, px(280), px(46), "📁 " + folder, self.on_choose_dir, editable,
                    middle=True)
-        self._pill("p.name", left + px(624), y, px(340), px(46), m.filename or "File name: —", self.on_rename,
+        self._pill("p.name", left + px(644), y, px(320), px(46), m.filename or "File name: —", self.on_rename,
                    editable, arrow="✎", middle=True)
         # pastilles
         y, x = px(390 + DY), left
@@ -661,9 +679,9 @@ class LauncherView:
         menu = self.tk.Menu(self.root, tearoff=0, bg=COL["pill"], fg=COL["ink"], activebackground=COL["red"],
                             activeforeground=COL["red_ink"], font=self.f["small_b"], bd=0)
         for o in c.inspection.outputs:
-            tags = [o.status.lower().replace("_", " ")] + (["default"] if o.default else [])
+            tags = [o.status.lower().replace("_", " ")] + (["recommended"] if o.default else [])
             menu.add_command(label=f"{'● ' if c.choice is not None and o.name == c.choice.name else '   '}"
-                                   f"{o.name}  ·  {', '.join(tags)}",
+                                   f"{output_label(o.name)}  ·  {', '.join(tags)}  ({o.name})",
                              command=lambda n=o.name: c.select_output(n))
         coords = self.cv.coords("p.output.bg")
         x = self.cv.winfo_rootx() + int(coords[0] if coords else 0)
