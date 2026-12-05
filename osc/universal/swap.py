@@ -202,10 +202,13 @@ AUTO_FAMILIES = {
 }
 # Diamant / Perle (ADA*, APA*) : meme gestionnaire d'overlays que Platine (signature et table de 3 x 8 paires
 # identiques, releve DP-SONDE-1 sur les dumps US Rev 5) et meme fonction commune d'ecran (_PT_SCREEN, un seul
-# exemplaire). Combat (releve DP-SONDE-1, code compare a Platine) : 11 = moteur (Platine 16) ; 8 = affichage du
-# combat (Platine 12, saisie des commandes comprise : Platine l'a separee en 14) ; 9 = sac et equipe du combat
-# (Platine 13). EXPERIMENTAL, non verifie en jeu : la bascule sur 8 et 9 est a confirmer (DP-EXP-1).
-_DP = AutoFamily("Diamond/Pearl", _GEN4_TABLE, 3, 8, (8, 9), a9_patches=((_PT_SCREEN, 8, bytes.fromhex("c046")),))
+# exemplaire : clavier des noms en haut, verifie en jeu DP-EXP-1). Combat (code compare a Platine) : 11 = moteur
+# (Platine 16) ; 8 = affichage du combat (Platine 12, saisie des commandes comprise : Platine l'a separee en 14) ;
+# 9 = sac et equipe du combat (Platine 13). L'overlay 8 reste charge pendant les animations (DP-EXP-1, melonDS 1.1,
+# Diamant US) : l'ecran du bas n'est utile que si son calque BG0 est actif (DISPCNT B 0x11510 au menu, 0x11410
+# pendant l'animation, releve dans les etats sauvegardes), d'ou need_b = 0x100 comme Noire / Blanche.
+_DP = AutoFamily("Diamond/Pearl", _GEN4_TABLE, 3, 8, (8, 9), need_b=0x100,
+                 a9_patches=((_PT_SCREEN, 8, bytes.fromhex("c046")),))
 AUTO_FAMILIES.update({"ADA": _DP, "APA": _DP})
 # Noire / Blanche (IRB*, IRA*) : gestionnaire GFL (gfl_overlay.c), structure allouee : +0 tailles (16, 4, 4), +4/+8/+C
 # regions contigues de paires {id, actif} ; le litteral apres `ldr r0,=g ; ldr r0,[r0] ; ldr r0,[r0,#0xC] ; bx lr`
@@ -259,8 +262,8 @@ def find_auto(code: str, arm9: bytes, base: int):
     step = fam.slots * 8
     if any(p != pointers[0] + step * i for i, p in enumerate(pointers)) or not base <= pointers[0] < 0x02400000:
         return None
-    return Auto(fam.name, pointers[0], fam.regions * fam.slots, fam.ids, menu_ids=fam.menu_ids, flip=fam.flip,
-                a9_patches=_a9_patches(fam, arm9))
+    return Auto(fam.name, pointers[0], fam.regions * fam.slots, fam.ids, need_b=fam.need_b, menu_ids=fam.menu_ids,
+                flip=fam.flip, a9_patches=_a9_patches(fam, arm9))
 
 
 def build_auto_stub(irq_addr: int, auto: Auto, base: int = STUB_ADDR) -> bytes:

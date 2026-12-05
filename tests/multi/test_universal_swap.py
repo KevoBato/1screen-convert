@@ -760,8 +760,16 @@ class GenericFeatures(unittest.TestCase):
         for code in ("ADAE", "APAE", "ADAF"):
             self.assertIs(m.generic_features("lr-swap", code), m.FEATURES_DP, code)
         text = " ".join(t for _, t in m.FEATURES_DP)
-        self.assertIn("not tested", text)
+        self.assertIn("untested", text)
         self.assertTrue(all(len(t) <= 60 for _, t in m.FEATURES_DP))
+
+    def test_diamond_pearl_switch_only_while_the_menu_layer_is_shown(self):
+        # DP-EXP-1 : l'overlay 8 reste charge pendant les animations ; BG0 du moteur du bas = menu affiche
+        from osc.universal import swap
+        for code in ("ADA", "APA"):
+            fam = swap.AUTO_FAMILIES[code]
+            self.assertEqual((fam.ids, fam.need_b, fam.signature), ((8, 9), 0x100, swap.AUTO_FAMILIES["CPU"].signature))
+        self.assertEqual(swap.AUTO_FAMILIES["CPU"].need_b, 0)                     # Platine : inchange
 
     def test_other_games_keep_plain_lr(self):
         from osc.app import romconvert_model as m

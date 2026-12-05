@@ -169,10 +169,11 @@ FEATURES_PLATINUM = (("ok", "Battles on top, moves redrawn, L for details"),
                      ("ok", "Bag and party on top in battle; L+R elsewhere"),
                      ("warn", "Trainer and double battles untested"))
 PLATINUM_CODES = ("CPU",)
-# Diamant / Perle : bascule automatique en combat (osc.universal.swap, famille Diamond/Pearl), jamais jouee en jeu.
-FEATURES_DP = (("ok", "Plays on one screen: L+R shows the other screen"),
-               ("warn", "Battle screens should come to the top by themselves"),
-               ("warn", "New: battle switching not tested in game yet"))
+# Diamant / Perle : bascule automatique en combat (osc.universal.swap, famille Diamond/Pearl), verifiee en jeu sur le
+# premier combat de Diamant US (DP-EXP-1, melonDS 1.1) : menu et attaques en haut, scene en haut pendant les animations.
+FEATURES_DP = (("ok", "Battle menu and moves come to the top by themselves"),
+               ("ok", "Name keyboard on top; L+R shows the other screen"),
+               ("warn", "Checked in the first battle only; bag untested"))
 DP_CODES = ("ADA", "APA")
 
 
