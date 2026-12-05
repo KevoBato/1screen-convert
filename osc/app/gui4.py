@@ -259,9 +259,9 @@ class LauncherView:
         """Titre en arc : ombre bleu nuit, contour bleu, remplissage jaune (lettre par lettre)."""
         cv, px = self.cv, self.px
         cv.delete("logo")
-        x, base = px(54), px(162)
+        x, base = px(54), px(180 if self.logo_is_pokemon else 162)      # Pokemon Solid : lettres plus hautes
         text = APP_TITLE
-        sizes = arc_sizes(len(text), px(66 if self.logo_is_pokemon else 56))
+        sizes = arc_sizes(len(text), px(56))
         glyphs = []
         for ch, size in zip(text, sizes):
             font = self._logo_font(size)
