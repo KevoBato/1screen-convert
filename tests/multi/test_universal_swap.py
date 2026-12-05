@@ -755,9 +755,17 @@ class GenericFeatures(unittest.TestCase):
         self.assertTrue(all(len(t) <= 60 for _, t in m.FEATURES_GEN5))          # tient dans la carte « Support »
         self.assertNotIn("all battles", text.lower())
 
+    def test_diamond_pearl_say_the_battle_switch_is_untested(self):
+        from osc.app import romconvert_model as m
+        for code in ("ADAE", "APAE", "ADAF"):
+            self.assertIs(m.generic_features("lr-swap", code), m.FEATURES_DP, code)
+        text = " ".join(t for _, t in m.FEATURES_DP)
+        self.assertIn("not tested", text)
+        self.assertTrue(all(len(t) <= 60 for _, t in m.FEATURES_DP))
+
     def test_other_games_keep_plain_lr(self):
         from osc.app import romconvert_model as m
-        for code in ("ADAE", "ZZZE", "", None):
+        for code in ("ZZZE", "", None):
             self.assertIs(m.generic_features("lr-swap", code), m.FEATURES_GENERIC["lr-swap"], code)
         self.assertIs(m.generic_features("1screenhgss-generic", "IPKE"), m.FEATURES_GENERIC["1screenhgss-generic"])
 

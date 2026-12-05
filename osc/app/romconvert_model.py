@@ -169,6 +169,11 @@ FEATURES_PLATINUM = (("ok", "Battles on top, moves redrawn, L for details"),
                      ("ok", "Bag and party on top in battle; L+R elsewhere"),
                      ("warn", "Trainer and double battles untested"))
 PLATINUM_CODES = ("CPU",)
+# Diamant / Perle : bascule automatique en combat (osc.universal.swap, famille Diamond/Pearl), jamais jouee en jeu.
+FEATURES_DP = (("ok", "Plays on one screen: L+R shows the other screen"),
+               ("warn", "Battle screens should come to the top by themselves"),
+               ("warn", "New: battle switching not tested in game yet"))
+DP_CODES = ("ADA", "APA")
 
 
 def generic_features(name: str, game_code: str | None) -> tuple:
@@ -178,6 +183,8 @@ def generic_features(name: str, game_code: str | None) -> tuple:
         return FEATURES_GEN5
     if name == "lr-swap" and (game_code or "")[:3] in PLATINUM_CODES and swap.GEN4_BAR:
         return FEATURES_PLATINUM
+    if name == "lr-swap" and (game_code or "")[:3] in DP_CODES:
+        return FEATURES_DP
     if name == "lr-swap" and (game_code or "")[:3] in swap.AUTO_FAMILIES:
         return FEATURES_LR_AUTO
     return FEATURES_GENERIC[name]

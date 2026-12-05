@@ -196,10 +196,17 @@ class AutoFamily:
 # et une vingtaine d'autres ecrans. Le saut vers CLR est neutralise : l'interface vient en haut, comme l'inversion
 # des sites de 1ScreenHGSS ; les ecrans a 0 (terrain, combat, menus) ne changent pas.
 _PT_SCREEN = bytes.fromhex("0748084a4079002804d11188d00a08431080704711880448084010807047")
+_GEN4_TABLE = bytes.fromhex("002803d0012803d0022803d0024870470248704702487047")
 AUTO_FAMILIES = {
-    "CPU": AutoFamily("Platinum", bytes.fromhex("002803d0012803d0022803d0024870470248704702487047"), 3, 8, (13, 14),
-                      a9_patches=((_PT_SCREEN, 8, bytes.fromhex("c046")),)),
+    "CPU": AutoFamily("Platinum", _GEN4_TABLE, 3, 8, (13, 14), a9_patches=((_PT_SCREEN, 8, bytes.fromhex("c046")),)),
 }
+# Diamant / Perle (ADA*, APA*) : meme gestionnaire d'overlays que Platine (signature et table de 3 x 8 paires
+# identiques, releve DP-SONDE-1 sur les dumps US Rev 5) et meme fonction commune d'ecran (_PT_SCREEN, un seul
+# exemplaire). Combat (releve DP-SONDE-1, code compare a Platine) : 11 = moteur (Platine 16) ; 8 = affichage du
+# combat (Platine 12, saisie des commandes comprise : Platine l'a separee en 14) ; 9 = sac et equipe du combat
+# (Platine 13). EXPERIMENTAL, non verifie en jeu : la bascule sur 8 et 9 est a confirmer (DP-EXP-1).
+_DP = AutoFamily("Diamond/Pearl", _GEN4_TABLE, 3, 8, (8, 9), a9_patches=((_PT_SCREEN, 8, bytes.fromhex("c046")),))
+AUTO_FAMILIES.update({"ADA": _DP, "APA": _DP})
 # Noire / Blanche (IRB*, IRA*) : gestionnaire GFL (gfl_overlay.c), structure allouee : +0 tailles (16, 4, 4), +4/+8/+C
 # regions contigues de paires {id, actif} ; le litteral apres `ldr r0,=g ; ldr r0,[r0] ; ldr r0,[r0,#0xC] ; bx lr`
 # est l'adresse du pointeur global. Combat = 93 (moteur) / 94 ; l'ecran du bas est utile (saisie, attaques, sac,
