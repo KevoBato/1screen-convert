@@ -4,7 +4,6 @@
 vraie fenetre (invisible) qui traverse les ecrans sans erreur, sans aucun reglage capable d'eviter un controle."""
 import pathlib
 import subprocess
-import tempfile
 import unittest
 
 from osc.app import gui4
@@ -14,12 +13,21 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 class DrawingTest(unittest.TestCase):
-    def test_title_letters_are_biggest_in_the_middle(self):
-        sizes = gui4.arc_sizes(15, 60)
-        self.assertEqual(max(sizes), sizes[7])
-        self.assertEqual(sizes[0], sizes[-1])
-        self.assertLess(sizes[0], sizes[7])
-        self.assertEqual(gui4.arc_sizes(1, 60), [60])
+    def test_title_is_a_giant_1_with_screen_spread_above_the_lowercase(self):
+        glyphs = gui4.logo_layout(lambda ch, size: size * 0.5, 0, 100, 120, 60, 20, 0)
+        text = "".join(g[2] for g in glyphs)
+        self.assertEqual(text, "1ConvertSCREEN")
+        big, rest, small = glyphs[0], glyphs[1:8], glyphs[8:]
+        self.assertEqual(big[3], 120)
+        self.assertTrue(all(g[1] == 100 and g[3] == 60 for g in rest))
+        self.assertTrue(all(g[1] < 100 and g[3] == 20 for g in small))
+        self.assertAlmostEqual(small[0][0], rest[1][0])                    # au-dessus du « o », pas du « C »
+        self.assertAlmostEqual(small[-1][0] + 10, rest[-1][0] + 30)        # finit avec « Convert »
+
+    def test_outline_offsets_fill_a_thick_ring(self):
+        self.assertEqual(len(gui4.ring(9)), 48)
+        self.assertEqual(len(gui4.ring(2)), 16)
+        self.assertAlmostEqual(max(abs(x) for x, _ in gui4.ring(9)), 9)
 
     def test_scene_colors_follow_the_gradients(self):
         self.assertEqual(gui4.scene_color(0, 1000), gui4.SKY[0][1])
@@ -46,11 +54,13 @@ class DrawingTest(unittest.TestCase):
 
 
 class FontTest(unittest.TestCase):
-    def test_missing_font_folder_loads_nothing(self):
-        self.assertEqual(gui4.load_private_fonts(pathlib.Path(tempfile.gettempdir()) / "osc-no-such-folder"), [])
+    def test_title_uses_only_fonts_shipped_with_windows(self):
+        self.assertEqual(gui4.LOGO_FAMILIES[0], "Impact")
+        src = (ROOT / "osc" / "app" / "gui4.py").read_text(encoding="utf-8")
+        self.assertNotIn("AddFontResource", src)
 
-    def test_user_fonts_are_never_tracked(self):
-        for sample in ("donnees-locales/polices/Pokemon Solid.ttf", "polices/x.otf"):
+    def test_font_files_are_never_tracked(self):
+        for sample in ("donnees-locales/polices/x.ttf", "polices/x.otf"):
             done = subprocess.run(["git", "-C", str(ROOT), "check-ignore", "-q", sample])
             self.assertEqual(done.returncode, 0, sample)
 

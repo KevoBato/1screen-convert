@@ -12,9 +12,9 @@ Tout est dessine sur un seul Canvas : la scene (ciel, volcan, lave, mer) n'est r
 l'interface (onglets, boutons, listes, pastilles, cartes) a chaque rafraichissement. Tk n'a pas de transparence : les
 cartes « translucides » melangent leur couleur a celle de la scene a leur hauteur.
 
-Titre : lettrage blanc cerne de rouge, en arc, en Impact penche (livree avec Windows : meme rendu pour tous). Aucune
-police n'est livree : si une police (.ttf / .otf) est deposee dans `donnees-locales/polices/`, elle est chargee pour
-ce seul processus (Windows, AddFontResourceEx FR_PRIVATE, rien n'est installe) et utilisee si c'est « Pokemon Solid ».
+Titre : lettrage d'affiche, en Impact penche (livree avec Windows : meme rendu pour tous, aucune police embarquee) :
+un « 1 » geant, « Convert » a sa suite et « SCREEN » espace au-dessus ; remplissage rouge, bande blanche, contour
+noir et ombre portee noire vers le bas a gauche.
 
 Clavier : Ctrl+O choisir une ROM · Ctrl+Entree convertir · Echap annuler (ou fermer une fenetre) · F1 aide.
 Glisser-deposer d'un fichier .nds (Windows).
@@ -23,8 +23,6 @@ Glisser-deposer d'un fichier .nds (Windows).
 from __future__ import annotations
 
 import math
-import pathlib
-import sys
 
 from . import APP_VERSION
 from .controller import Controller
@@ -34,13 +32,11 @@ from .presenter import abreger_milieu
 from .romconvert_model import APP_TITLE, build, size_text
 
 POLL_MS = 100
-MIN_W, MIN_H = 1040, 700          # surface logique minimale (px a 100 %)
-START_W, START_H = 1260, 800
-# Titre : polices livrees avec Windows (identique pour tous) ; Pokemon Solid seulement si l'utilisateur la depose.
-LOGO_FAMILIES = ("Pokemon Solid", "Pokémon Solid", "Pokemon Solid Normal")
-LOGO_FALLBACK = ("Impact", "Arial Black", "Segoe UI Black", "Arial")
-FONT_FOLDER = "polices"
-FR_PRIVATE = 0x10
+MIN_W, MIN_H = 1040, 730          # surface logique minimale (px a 100 %)
+START_W, START_H = 1260, 830
+LOGO_FAMILIES = ("Impact", "Arial Black", "Segoe UI Black", "Arial")      # livrees avec Windows
+LOGO_BIG, LOGO_REST, LOGO_SMALL = "1", "Convert", "SCREEN"
+DY = 30                            # decalage vertical de l'interface sous le titre (px logiques)
 
 # Theme « Team Rocket » : noir, rouge cramoisi, blanc.
 COL = {
@@ -49,7 +45,7 @@ COL = {
     "dark": "#1e1d23", "dark_hi": "#2d2b33", "pill": "#23222a", "pill_hi": "#33313b",
     "off": "#4a3f43", "off_ink": "#9d8c90", "tint": "#0b0a0d", "accent": "#ff4a55",
     "ok": "#7fe0b0", "run": "#ffb347", "err": "#ff6b6b", "idle": "#a8959a",
-    "logo_fill": "#f6f4f5", "logo_line": "#d6202f", "logo_shadow": "#050505",
+    "logo_fill": "#e3263a", "logo_band": "#ffffff", "logo_line": "#050505",
 }
 # Degrades de la scene (position relative, couleur) : ciel de nuit rougi par l'eruption, mer sombre en dessous.
 SKY = ((0.0, "#07060a"), (0.45, "#1b0e17"), (0.8, "#55181c"), (1.0, "#b8391c"))
@@ -85,30 +81,33 @@ def fit_scale(dpi_scale: float, work_w: int, work_h: int) -> float:
     return max(0.75, min(dpi_scale, fit))
 
 
-def load_private_fonts(folder: pathlib.Path) -> list[str]:
-    """Charge les polices deposees par l'utilisateur pour ce seul processus (Windows) ; rien n'est installe."""
-    loaded = []
-    if sys.platform != "win32":
-        return loaded
-    try:
-        import ctypes
-        files = sorted(p for p in pathlib.Path(folder).iterdir() if p.suffix.lower() in (".ttf", ".otf"))
-    except (OSError, ImportError):
-        return loaded
-    for path in files[:8]:
-        try:
-            if ctypes.windll.gdi32.AddFontResourceExW(str(path), FR_PRIVATE, 0):
-                loaded.append(path.name)
-        except Exception:
-            pass
-    return loaded
+def ring(radius: float) -> list[tuple[float, float]]:
+    """Decalages pour un contour epais : 16 directions, a plusieurs rayons pour ne laisser aucun trou."""
+    steps = [radius * k / 3 for k in (1, 2, 3)] if radius > 3 else [radius]
+    return [(r * math.cos(a), r * math.sin(a)) for r in steps for a in (i * math.pi / 8 for i in range(16))]
 
 
-def arc_sizes(count: int, size: int, low: float = 0.8) -> list[int]:
-    """Taille de chaque lettre du titre : plus grande au milieu, d'ou l'arc du haut (bas des lettres aligne)."""
-    if count <= 1:
-        return [size] * count
-    return [round(size * (low + (1 - low) * math.sin(math.pi * i / (count - 1)))) for i in range(count)]
+def logo_layout(measure, x0: float, base: float, big: int, rest: int, small: int, kern: float) -> list[tuple]:
+    """Place les lettres du titre : (x, y, lettre, taille). `measure(lettre, taille)` rend une largeur en px.
+
+    « 1 » geant ; « Convert » a sa suite sur la meme ligne de base ; « SCREEN » espace au-dessus des minuscules de
+    « Convert », de la premiere a la derniere (comme « TEAM » au-dessus de « ocket »)."""
+    out = [(x0, base, LOGO_BIG, big)]
+    x = x0 + measure(LOGO_BIG, big) + kern * 3        # le « 1 » est etroit : un peu d'air avant « Convert »
+    lower = None
+    for ch in LOGO_REST:
+        if lower is None and ch.islower():
+            lower = x                                # debut des minuscules : la petite ligne commence la
+        out.append((x, base, ch, rest))
+        x += measure(ch, rest) - kern
+    widths = [measure(ch, small) for ch in LOGO_SMALL]
+    sx = (lower if lower is not None else out[1][0]) + kern * 2
+    gap = max(0.0, (x - sx - sum(widths)) / (len(LOGO_SMALL) - 1))
+    y = base - rest * 0.8                           # au-dessus des minuscules, contours compris
+    for ch, width in zip(LOGO_SMALL, widths):
+        out.append((sx, y, ch, small))
+        sx += width + gap
+    return out
 
 
 def fit_label(font, text: str, width: int, middle: bool = False) -> str:
@@ -126,13 +125,11 @@ def fit_label(font, text: str, width: int, middle: bool = False) -> str:
 
 
 class LauncherView:
-    def __init__(self, root, tk, filedialog, controller: Controller | None = None, simpledialog=None,
-                 fonts_loaded=()):
+    def __init__(self, root, tk, filedialog, controller: Controller | None = None, simpledialog=None):
         import tkinter.font as tkfont
         self.root, self.tk, self.filedialog, self.simpledialog, self.tkfont = root, tk, filedialog, simpledialog, tkfont
         self.controller = controller or Controller()
         self.controller.view = self
-        self.fonts_loaded = list(fonts_loaded)
         self.drop = DropTarget()
         self._after = self._redraw_job = None
         self._size = (0, 0)
@@ -170,8 +167,7 @@ class LauncherView:
         F = self.tkfont.Font
         text = self._family(("Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", "Arial"))
         semi = self._family(("Segoe UI Variable Display Semib", "Segoe UI Semibold", "Segoe UI", "Arial"))
-        self.logo_family = self._family(LOGO_FAMILIES, LOGO_FALLBACK)
-        self.logo_is_pokemon = self.logo_family.lower() in {n.lower() for n in LOGO_FAMILIES}
+        self.logo_family = self._family(LOGO_FAMILIES)
 
         def f(family, size, weight="normal"):
             return F(self.root, family=family, size=-self.px(size), weight=weight)
@@ -184,9 +180,8 @@ class LauncherView:
     def _logo_font(self, size):
         if size not in self._logo_fonts:
             weight = "bold" if self.logo_family == "Arial" else "normal"      # les autres sont deja epaisses
-            slant = "roman" if self.logo_is_pokemon else "italic"           # Impact penche : style « affiche »
             self._logo_fonts[size] = self.tkfont.Font(self.root, family=self.logo_family, size=-size, weight=weight,
-                                                      slant=slant)
+                                                      slant="italic")         # penche : style « affiche »
         return self._logo_fonts[size]
 
     def _bind_keys(self):
@@ -288,26 +283,32 @@ class LauncherView:
         cv.tag_lower("scene")
 
     def _draw_logo(self):
-        """Titre en arc : ombre noire, contour rouge, remplissage blanc (lettre par lettre)."""
+        """Titre d'affiche : ombre portee et contour noirs, bande blanche, remplissage rouge (lettre par lettre)."""
         cv, px = self.cv, self.px
         cv.delete("logo")
-        x, base = px(54), px(180 if self.logo_is_pokemon else 162)      # Pokemon Solid : lettres plus hautes
-        text = APP_TITLE
-        sizes = arc_sizes(len(text), px(56))
-        glyphs = []
-        for ch, size in zip(text, sizes):
+        glyphs = logo_layout(lambda ch, size: self._logo_font(size).measure(ch), px(66), px(190),
+                             px(134), px(80), px(28), px(2))
+        shadow = (-px(7), px(7))                                   # vers le bas a gauche, comme l'affiche
+        layers = []
+        for gx, gy, ch, size in glyphs:
             font = self._logo_font(size)
-            glyphs.append((x, ch, font))
-            x += font.measure(ch) - px(1)
-        stroke, shadow = px(4), px(5)
-        rings = [(stroke * math.cos(a), stroke * math.sin(a)) for a in (i * math.pi / 8 for i in range(16))]
-        for dx, dy, color in ([(ox + shadow * 0.5, oy + shadow, COL["logo_shadow"]) for ox, oy in rings]
-                              + [(ox, oy, COL["logo_line"]) for ox, oy in rings]
-                              + [(0, 0, COL["logo_fill"])]):
-            for gx, ch, font in glyphs:
-                if ch != " ":
-                    cv.create_text(gx + dx, base + dy, text=ch, font=font, fill=color, anchor="sw", tags="logo")
-        self.logo_right = x
+            y = gy + font.metrics("descent")                       # ancre « sw » : ligne de base commune
+            k = 1.0 if size > px(40) else 0.5                      # contours plus fins pour la petite ligne
+            layers.append((gx, y, ch, font, px(4) * k, px(9) * k))
+        main, top = layers[:1 + len(LOGO_REST)], layers[1 + len(LOGO_REST):]     # la petite ligne passe par-dessus
+        for group, (depth, color) in ((g, d) for g in (main, top) for d in (
+                (2, COL["logo_line"]), (1, COL["logo_line"]), (0, COL["logo_band"]), (-1, COL["logo_fill"]))):
+            for gx, y, ch, font, band, line in group:
+                if depth == -1:
+                    offsets = [(0, 0)]
+                elif depth == 0:
+                    offsets = ring(band)
+                else:
+                    offsets = ring(line)
+                    if depth == 2:
+                        offsets = [(dx + shadow[0], dy + shadow[1]) for dx, dy in offsets]
+                for dx, dy in offsets:
+                    cv.create_text(gx + dx, y + dy, text=ch, font=font, fill=color, anchor="sw", tags="logo")
         cv.tag_raise("logo", "scene")
 
     # ------------------------------------------------------------------ elements de l'interface
@@ -431,10 +432,11 @@ class LauncherView:
         cv.create_text(w - px(24), px(34), text=f"v{APP_VERSION}", anchor="e", font=self.f["tiny"], fill=COL["ink3"],
                        tags="ui")
         # titre d'etat sous le logo
-        cv.create_text(left, px(194), text=m.title, anchor="w", font=self.f["h2"], fill=COL["ink"], tags="ui")
-        cv.create_text(left, px(222), text=m.subtitle, anchor="w", font=self.f["body"], fill=COL["ink2"], tags="ui")
+        cv.create_text(left, px(194 + DY), text=m.title, anchor="w", font=self.f["h2"], fill=COL["ink"], tags="ui")
+        cv.create_text(left, px(222 + DY), text=m.subtitle, anchor="w", font=self.f["body"], fill=COL["ink2"],
+                       tags="ui")
         # grands boutons
-        y = px(248)
+        y = px(248 + DY)
         if m.screen in ("home", "refused"):
             primary = ("Choose ROM", "choose", True, "open")
             secondary = None
@@ -448,7 +450,7 @@ class LauncherView:
             self._button("b.secondary", left + px(286), y, px(230), px(64), secondary[0], "dark",
                          self._action(secondary[1]), secondary[2], font="btn2", icon=icon)
         # listes : sortie, dossier, nom
-        y = px(328)
+        y = px(328 + DY)
         i = c.inspection
         editable = m.output_editable and i is not None and i.supported
         choice = c.choice.name if c.choice is not None else "—"
@@ -460,7 +462,7 @@ class LauncherView:
         self._pill("p.name", left + px(624), y, px(340), px(46), m.filename or "File name: —", self.on_rename,
                    editable, arrow="✎", middle=True)
         # pastilles
-        y, x = px(390), left
+        y, x = px(390 + DY), left
         chips = [(m.compat_badge[1], m.compat_badge[0])]
         if i is not None:
             chips += [(f"{i.game_code} · {REGIONS_EN.get(i.region, i.region)}", None), (size_text(i.size), None),
@@ -476,7 +478,7 @@ class LauncherView:
                 break
             x += self._chip(x, y, text, kind) + px(10)
         # confirmation experimentale et probleme
-        y = px(438)
+        y = px(438 + DY)
         if m.needs_confirm and m.screen == "ready":
             box = px(22)
             rounded(cv, left, y, left + box, y + box, px(5), outline=COL["accent"], width=max(1, px(2)),
@@ -491,7 +493,7 @@ class LauncherView:
             y += px(30)
         if m.problem:
             self._text(left, y, m.problem, "small_b", "err", width=w - 2 * left)
-        self._draw_cards(max(px(482), y + px(34)), h - px(24))
+        self._draw_cards(max(px(482 + DY), y + px(34)), h - px(24))
 
     def _draw_cards(self, top, bottom):
         px, w = self.px, self._size[0]
@@ -663,7 +665,7 @@ class LauncherView:
                              command=lambda n=o.name: c.select_output(n))
         coords = self.cv.coords("p.output.bg")
         x = self.cv.winfo_rootx() + int(coords[0] if coords else 0)
-        y = self.cv.winfo_rooty() + self.px(378)
+        y = self.cv.winfo_rooty() + self.px(378 + DY)
         try:
             menu.tk_popup(x, y)
         finally:
@@ -872,9 +874,6 @@ class LauncherView:
 
     def show_help(self):
         from . import version_line
-        title_font = ("Title lettering: Pokémon Solid (your own font file)." if self.logo_is_pokemon else
-                      "Title lettering: put a 'Pokemon Solid' .ttf in donnees-locales/polices/ to use it; "
-                      "Arial Black is used meanwhile.")
         self._text_window("help_window", f"Help · {APP_TITLE}", (
             (APP_TITLE, [f"Version {APP_VERSION} · launcher-style window (fork). GPL-3.0-or-later.", version_line()]),
             ("How it works", ["Choose or drop the .nds dump of your own cartridge.",
@@ -882,7 +881,6 @@ class LauncherView:
                               "The engine runs 16 checks; nothing is written until the last one.",
                               "A new file is created; the original ROM is never modified and no file is overwritten.",
                               "Keyboard: Ctrl+O choose a ROM · Ctrl+Enter convert · Esc cancel · F1 help."]),
-            ("Appearance", [title_font]),
             ("Licence and credits", ["GPL-3.0-or-later (1Screen Convert, Rob.nvr).",
                                      "1ScreenHGSS (MIT licence): base of the single-screen conversion.",
                                      "ndspy 4.2.0 (GPL-3.0-or-later): reading and writing DS ROMs."]),
@@ -902,10 +900,9 @@ def main(controller: Controller | None = None) -> int:   # pragma: no cover - ou
     from .paths import data_dir, reports_dir
     from .prefs import Preferences
     _dpi_aware()
-    fonts = load_private_fonts(data_dir() / FONT_FOLDER)
     controller = controller or Controller(prefs=Preferences(data_dir()), reports_root=reports_dir())
     root = tkinter.Tk()
-    view = LauncherView(root, tkinter, filedialog, controller, simpledialog=simpledialog, fonts_loaded=fonts)
+    view = LauncherView(root, tkinter, filedialog, controller, simpledialog=simpledialog)
     _dark_title_bar(root)
     root.protocol("WM_DELETE_WINDOW", view.close)
     root.mainloop()
