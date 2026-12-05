@@ -1,19 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Rob.nvr
-"""Interface « Lanceur » (fork) : 1Screen Convert dans le style d'un lanceur de jeux, scene de coucher de soleil.
+"""Interface « Lanceur » (fork) : 1Screen Convert dans le style d'un lanceur de jeux, theme Team Rocket (noir, rouge,
+blanc) devant un volcan en eruption.
 
 Meme logique que les autres fenetres : le `Controller` existant (verifications, fil de travail, annulation) et le
 service partage ; cette vue n'ajoute aucune regle de conversion et n'en desactive aucune. Elle affiche
 `romconvert_model.build()` (textes anglais, 16 controles reels) et, en plus de gui3, laisse choisir la sortie parmi
 celles que le catalogue propose (`Controller.select_output`).
 
-Tout est dessine sur un seul Canvas : la scene (ciel, soleil, montagne, lac) n'est redessinee qu'au redimensionnement,
+Tout est dessine sur un seul Canvas : la scene (ciel, volcan, lave, mer) n'est redessinee qu'au redimensionnement,
 l'interface (onglets, boutons, listes, pastilles, cartes) a chaque rafraichissement. Tk n'a pas de transparence : les
 cartes « translucides » melangent leur couleur a celle de la scene a leur hauteur.
 
-Titre : lettrage jaune cerne de bleu, en arc, a la maniere du logo Pokemon. Aucune police n'est livree : si une police
-(.ttf / .otf) est deposee dans `donnees-locales/polices/`, elle est chargee pour ce seul processus (Windows,
-AddFontResourceEx FR_PRIVATE, rien n'est installe) et utilisee si c'est « Pokemon Solid » ; sinon Arial Black.
+Titre : lettrage blanc cerne de rouge, en arc, en Impact penche (livree avec Windows : meme rendu pour tous). Aucune
+police n'est livree : si une police (.ttf / .otf) est deposee dans `donnees-locales/polices/`, elle est chargee pour
+ce seul processus (Windows, AddFontResourceEx FR_PRIVATE, rien n'est installe) et utilisee si c'est « Pokemon Solid ».
 
 Clavier : Ctrl+O choisir une ROM · Ctrl+Entree convertir · Echap annuler (ou fermer une fenetre) · F1 aide.
 Glisser-deposer d'un fichier .nds (Windows).
@@ -35,22 +36,24 @@ from .romconvert_model import APP_TITLE, build, size_text
 POLL_MS = 100
 MIN_W, MIN_H = 1040, 700          # surface logique minimale (px a 100 %)
 START_W, START_H = 1260, 800
+# Titre : polices livrees avec Windows (identique pour tous) ; Pokemon Solid seulement si l'utilisateur la depose.
 LOGO_FAMILIES = ("Pokemon Solid", "Pokémon Solid", "Pokemon Solid Normal")
-LOGO_FALLBACK = ("Arial Black", "Segoe UI Black", "Arial")
+LOGO_FALLBACK = ("Impact", "Arial Black", "Segoe UI Black", "Arial")
 FONT_FOLDER = "polices"
 FR_PRIVATE = 0x10
 
+# Theme « Team Rocket » : noir, rouge cramoisi, blanc.
 COL = {
-    "ink": "#fff4ee", "ink2": "#f3d9d2", "ink3": "#d7b4b4", "nav": "#e6e9ff", "chip_ink": "#cfe3ff",
-    "yellow": "#f2d64b", "yellow_hi": "#ffe46a", "yellow_ink": "#3b2f12",
-    "orange": "#c96b45", "orange_hi": "#dc7c55", "pill": "#b5644a", "pill_hi": "#c87358",
-    "off": "#7d5a5e", "off_ink": "#c9a9a6", "tint": "#3a2030", "accent": "#f5c84a",
-    "ok": "#7fe0b0", "run": "#f5c84a", "err": "#ff8f8f", "idle": "#bfa3a8",
-    "logo_fill": "#ffcb05", "logo_line": "#3c5aa6", "logo_shadow": "#1d2a66",
+    "ink": "#f5f1f2", "ink2": "#dccdd0", "ink3": "#ab979c", "nav": "#e8dfe1", "chip_ink": "#f0e4e6",
+    "red": "#d6202f", "red_hi": "#ec3442", "red_ink": "#ffffff",
+    "dark": "#1e1d23", "dark_hi": "#2d2b33", "pill": "#23222a", "pill_hi": "#33313b",
+    "off": "#4a3f43", "off_ink": "#9d8c90", "tint": "#0b0a0d", "accent": "#ff4a55",
+    "ok": "#7fe0b0", "run": "#ffb347", "err": "#ff6b6b", "idle": "#a8959a",
+    "logo_fill": "#f6f4f5", "logo_line": "#d6202f", "logo_shadow": "#050505",
 }
-# Degrades de la scene (position relative, couleur) : ciel jusqu'a l'horizon, lac en dessous.
-SKY = ((0.0, "#2a2040"), (0.35, "#663f74"), (0.72, "#c8707f"), (1.0, "#f4a66a"))
-WATER = ((0.0, "#e2976f"), (0.25, "#9a5b6c"), (1.0, "#2a1c2e"))
+# Degrades de la scene (position relative, couleur) : ciel de nuit rougi par l'eruption, mer sombre en dessous.
+SKY = ((0.0, "#07060a"), (0.45, "#1b0e17"), (0.8, "#55181c"), (1.0, "#b8391c"))
+WATER = ((0.0, "#7a2418"), (0.3, "#3a1414"), (1.0, "#0a0809"))
 HORIZON = 0.64
 BADGE = {"ok": "ok", "warn": "run", "run": "run", "err": "err", "idle": "idle"}
 REGIONS_EN = {"Allemagne": "Germany", "Etats-Unis": "USA", "Italie": "Italy", "Japon": "Japan", "Coree": "Korea",
@@ -180,8 +183,10 @@ class LauncherView:
 
     def _logo_font(self, size):
         if size not in self._logo_fonts:
-            weight = "normal" if self.logo_is_pokemon or self.logo_family == "Segoe UI Black" else "bold"
-            self._logo_fonts[size] = self.tkfont.Font(self.root, family=self.logo_family, size=-size, weight=weight)
+            weight = "bold" if self.logo_family == "Arial" else "normal"      # les autres sont deja epaisses
+            slant = "roman" if self.logo_is_pokemon else "italic"           # Impact penche : style « affiche »
+            self._logo_fonts[size] = self.tkfont.Font(self.root, family=self.logo_family, size=-size, weight=weight,
+                                                      slant=slant)
         return self._logo_fonts[size]
 
     def _bind_keys(self):
@@ -214,49 +219,76 @@ class LauncherView:
         step = max(1, px(2))
         for y in range(0, horizon, step):
             cv.create_rectangle(0, y, w, y + step, fill=scene_color(y, h), outline="", tags="scene")
-        # soleil a demi couche : halo puis disque, recouverts plus bas par le lac
-        sx, sy = w * 0.60, horizon + px(6)
-        for i in range(14, 0, -1):
-            r = px(18 + i * 9)
-            cv.create_oval(sx - r, sy - r, sx + r, sy + r, outline="", tags="scene",
-                           fill=blend(scene_color(sy - r * 0.6, h), "#fff0c4", (1 - i / 14) ** 2 * 0.9))
-        cv.create_oval(sx - px(34), sy - px(34), sx + px(34), sy + px(34), fill="#fff6dc", outline="", tags="scene")
-        # montagne et colline
-        mx = w * 0.80
-        main = (w * 0.52, horizon, w * 0.66, horizon - h * 0.12, mx - w * 0.04, h * 0.30, mx, h * 0.27,
-                mx + w * 0.035, h * 0.30, w * 0.93, horizon - h * 0.15, w * 1.06, horizon)
-        cv.create_polygon(main, smooth=True, fill="#9a6585", outline="", tags="scene")
-        cv.create_polygon(mx, h * 0.27, mx + w * 0.035, h * 0.30, w * 0.93, horizon - h * 0.15, w * 1.06, horizon,
-                          mx + w * 0.02, horizon, smooth=True, fill="#7d4c6e", outline="", tags="scene")
-        cv.create_polygon(mx - w * 0.004, h * 0.272, mx - w * 0.045, h * 0.30, w * 0.69, horizon - h * 0.16,
-                          w * 0.72, horizon - h * 0.17, mx - w * 0.02, h * 0.33, smooth=True,
-                          fill="#b47a92", outline="", tags="scene")          # versant eclaire par le soleil
-        cv.create_polygon(w * 0.64, horizon, w * 0.74, horizon - h * 0.07, w * 0.79, horizon - h * 0.085,
-                          w * 0.86, horizon - h * 0.05, w * 0.95, horizon, smooth=True, fill="#5e3a58", outline="",
-                          tags="scene")
-        for i, (fx, fy) in enumerate(((0.74, 0.055), (0.765, 0.07), (0.79, 0.06), (0.81, 0.045), (0.835, 0.04))):
-            r = px(2.5 if i % 2 else 3.5)
-            cv.create_oval(w * fx - r, horizon - h * fy - r, w * fx + r, horizon - h * fy + r, fill="#ffd27a",
-                           outline="", tags="scene")
-        # lac, reflets du soleil, rangee d'arbres
+        mx, top = w * 0.80, h * 0.33                    # centre et hauteur du cratere
+        cl, cr = mx - w * 0.035, mx + w * 0.035         # bords du cratere
+        # panache de cendres : bouffees de plus en plus larges vers le haut et la droite, rougies par en dessous
+        for i in range(11, -1, -1):
+            t = i / 11
+            cx, cy = mx + w * 0.10 * t ** 1.4, top - h * 0.06 - h * 0.26 * t
+            r = px(34) + w * 0.06 * t
+            for dx, dy, k in ((-0.55, 0.1, 0.9), (0.5, 0.15, 0.8), (0, 0, 1.0)):
+                rr = r * k
+                cv.create_oval(cx + dx * r - rr, cy + dy * r - rr * 0.8, cx + dx * r + rr, cy + dy * r + rr * 0.8,
+                               outline="", tags="scene", fill=blend("#5a2420", "#211a1f", min(1.0, t * 1.6)))
+        # lueur du cratere
+        for i in range(24, 0, -1):
+            r = px(12 + i * 4.5)
+            cv.create_oval(mx - r, top - r * 0.7, mx + r, top + r * 0.7, outline="", tags="scene",
+                           fill=blend(scene_color(top - r * 0.6, h), "#ff7a1a", (1 - i / 24) ** 2.2 * 0.8))
+        # volcan : silhouette, versant gauche eclaire par la lave, versant droit dans l'ombre
+        cone = (w * 0.50, horizon, w * 0.64, horizon - h * 0.10, w * 0.72, top + h * 0.09, cl, top, cr, top,
+                w * 0.88, top + h * 0.09, w * 0.95, horizon - h * 0.13, w * 1.06, horizon)
+        cv.create_polygon(cone, smooth=True, fill="#2b1d22", outline="", tags="scene")
+        cv.create_polygon(mx + w * 0.01, top, cr, top, w * 0.88, top + h * 0.09, w * 0.95, horizon - h * 0.13,
+                          w * 1.06, horizon, mx + w * 0.03, horizon, smooth=True, fill="#1a1215", outline="", tags="scene")
+        cv.create_polygon(cl, top, cl - w * 0.02, top + h * 0.05, w * 0.67, horizon - h * 0.13,
+                          w * 0.70, horizon - h * 0.14, cl + w * 0.005, top + h * 0.07, smooth=True,
+                          fill="#4a2a2c", outline="", tags="scene")
+        cv.create_oval(cl + px(2), top - px(6), cr - px(2), top + px(8), fill="#ffb03a", outline="", tags="scene")
+        # coulees de lave
+        for path in (((mx - w * 0.01, top), (mx - w * 0.03, top + h * 0.08), (w * 0.72, top + h * 0.17),
+                      (w * 0.70, horizon - h * 0.02)),
+                     ((mx + w * 0.012, top), (mx + w * 0.02, top + h * 0.10), (mx + w * 0.05, horizon - h * 0.09),
+                      (mx + w * 0.07, horizon))):
+            pts = [v for p in path for v in p]
+            cv.create_line(pts, smooth=True, fill="#e2471a", width=max(2, px(6)), capstyle="round", tags="scene")
+            cv.create_line(pts, smooth=True, fill="#ffc23d", width=max(1, px(2)), capstyle="round", tags="scene")
+        # gerbes de lave : paraboles de gouttes, du jaune au rouge en s'eloignant
+        for spread, height in ((-0.09, 0.20), (-0.05, 0.27), (-0.015, 0.31), (0.025, 0.29), (0.06, 0.23),
+                               (0.10, 0.17)):
+            for j in range(1, 15):
+                t = j / 14
+                x = mx + w * spread * t
+                y = top - h * height * (2 * t - t * t) + h * 0.12 * t * t
+                r = px(4.5 - 3 * t)
+                cv.create_oval(x - r, y - r, x + r, y + r, outline="", tags="scene",
+                               fill=blend("#ffe066", "#d2281a", t))
+        # braises dans le ciel (positions fixes, pseudo-aleatoires)
+        for k in range(40):
+            x = mx + w * (((k * 37) % 41) / 41 - 0.5) * 0.5
+            y = top - h * ((k * 53) % 47) / 47 * 0.30
+            r = px(1.5 + (k % 3) * 0.7)
+            cv.create_oval(x - r, y - r, x + r, y + r, outline="", tags="scene",
+                           fill=blend("#ffcf5a", "#ff5a1f", (k % 5) / 4))
+        # mer, reflets de la lave, rive sombre au premier plan
         for y in range(horizon, h, step):
             cv.create_rectangle(0, y, w, y + step, fill=scene_color(y, h), outline="", tags="scene")
-        for i in range(9):
-            y = horizon + px(8 + i * 11)
-            half = px(70 - i * 6)
-            cv.create_line(sx - half, y, sx + half, y, fill=blend(scene_color(y, h), "#ffe2b0", 0.55 - i * 0.05),
+        for i in range(10):
+            y = horizon + px(7 + i * 10)
+            half = px(80 - i * 6)
+            x = mx - w * 0.02 + (i % 3 - 1) * px(10)
+            cv.create_line(x - half, y, x + half, y, fill=blend(scene_color(y, h), "#ff8a2a", 0.6 - i * 0.05),
                            width=max(1, px(3)), capstyle="round", tags="scene")
-        x = w * 0.55
-        k = 0
+        x, k = w * 0.50, 0
         while x < w + px(30):
-            r = px(14 + (k * 7) % 13)
-            cv.create_oval(x - r, horizon - r * 1.3, x + r, horizon + px(4), fill="#2f1f2f", outline="", tags="scene")
-            x += r * 1.25
+            r = px(10 + (k * 7) % 11)
+            cv.create_oval(x - r, horizon - r * 0.9, x + r, horizon + px(4), fill="#0c0a0c", outline="", tags="scene")
+            x += r * 1.4
             k += 1
         cv.tag_lower("scene")
 
     def _draw_logo(self):
-        """Titre en arc : ombre bleu nuit, contour bleu, remplissage jaune (lettre par lettre)."""
+        """Titre en arc : ombre noire, contour rouge, remplissage blanc (lettre par lettre)."""
         cv, px = self.cv, self.px
         cv.delete("logo")
         x, base = px(54), px(180 if self.logo_is_pokemon else 162)      # Pokemon Solid : lettres plus hautes
@@ -301,8 +333,8 @@ class LauncherView:
 
     def _button(self, tag, x, y, w, h, text, kind, command, enabled=True, font="btn", icon=None):
         cv, px = self.cv, self.px
-        fill, hover, ink = {"yellow": (COL["yellow"], COL["yellow_hi"], COL["yellow_ink"]),
-                            "orange": (COL["orange"], COL["orange_hi"], COL["ink"]),
+        fill, hover, ink = {"red": (COL["red"], COL["red_hi"], COL["red_ink"]),
+                            "dark": (COL["dark"], COL["dark_hi"], COL["ink"]),
                             "pill": (COL["pill"], COL["pill_hi"], COL["ink"])}[kind]
         if not enabled:
             fill, hover, ink = COL["off"], None, COL["off_ink"]
@@ -346,7 +378,7 @@ class LauncherView:
         cv, px = self.cv, self.px
         mid = scene_color((y1 + y2) / 2, self._size[1])
         fill = blend(mid, COL["tint"], 0.55)
-        rounded(cv, x1, y1, x2, y2, px(18), fill=fill, outline=blend(fill, "#ffffff", 0.22), width=max(1, px(1.5)),
+        rounded(cv, x1, y1, x2, y2, px(18), fill=fill, outline=blend(fill, COL["accent"], 0.4), width=max(1, px(1.5)),
                 tags="ui")
         cv.create_text(x1 + px(20), y1 + px(22), text=title, anchor="w", fill=COL["ink"], font=self.f["card_h"],
                        tags="ui")
@@ -409,11 +441,11 @@ class LauncherView:
         else:
             primary, secondary = m.primary, m.secondary
         icons = {"play": "▶", "folder": "📂", "open": "＋"}
-        self._button("b.primary", left, y, px(270), px(64), primary[0].upper(), "yellow",
+        self._button("b.primary", left, y, px(270), px(64), primary[0].upper(), "red",
                      self._action(primary[1]), primary[2], icon=icons.get(primary[3]))
         if secondary is not None:
             icon = "■" if secondary[1] == "cancel" else "↺"
-            self._button("b.secondary", left + px(286), y, px(230), px(64), secondary[0], "orange",
+            self._button("b.secondary", left + px(286), y, px(230), px(64), secondary[0], "dark",
                          self._action(secondary[1]), secondary[2], font="btn2", icon=icon)
         # listes : sortie, dossier, nom
         y = px(328)
@@ -452,7 +484,7 @@ class LauncherView:
                     tags=("ui", "confirm"))
             if m.confirmed:
                 cv.create_line(left + px(5), y + px(11), left + px(9.5), y + px(16), left + px(17), y + px(6),
-                               fill=COL["yellow_ink"], width=max(1, px(2.6)), capstyle="round", tags=("ui", "confirm"))
+                               fill=COL["red_ink"], width=max(1, px(2.6)), capstyle="round", tags=("ui", "confirm"))
             cv.create_text(left + box + px(10), y + box / 2, anchor="w", fill=COL["ink"], font=self.f["body_b"],
                            text="Experimental output: I keep a copy of my saves", tags=("ui", "confirm"))
             self._bind("confirm", self.on_confirm)
@@ -622,8 +654,8 @@ class LauncherView:
         c = self.controller
         if c.state == "EN_COURS" or c.inspection is None or not c.inspection.supported:
             return
-        menu = self.tk.Menu(self.root, tearoff=0, bg=COL["pill"], fg=COL["ink"], activebackground=COL["yellow"],
-                            activeforeground=COL["yellow_ink"], font=self.f["small_b"], bd=0)
+        menu = self.tk.Menu(self.root, tearoff=0, bg=COL["pill"], fg=COL["ink"], activebackground=COL["red"],
+                            activeforeground=COL["red_ink"], font=self.f["small_b"], bd=0)
         for o in c.inspection.outputs:
             tags = [o.status.lower().replace("_", " ")] + (["default"] if o.default else [])
             menu.add_command(label=f"{'● ' if c.choice is not None and o.name == c.choice.name else '   '}"
@@ -827,14 +859,14 @@ class LauncherView:
             self.root.clipboard_clear()
             self.root.clipboard_append(value)
             copied.configure(text=note)
-        flat = dict(font=self.f["small_b"], relief="flat", bd=0, bg=COL["yellow"], fg=COL["yellow_ink"],
-                    activebackground=COL["yellow_hi"], activeforeground=COL["yellow_ink"], highlightthickness=0,
+        flat = dict(font=self.f["small_b"], relief="flat", bd=0, bg=COL["red"], fg=COL["red_ink"],
+                    activebackground=COL["red_hi"], activeforeground=COL["red_ink"], highlightthickness=0,
                     padx=px(14), pady=px(6), cursor="hand2")
         tk.Button(row, text="Copy text", command=lambda: copy(text, "Text copied."), **flat).pack(side="left")
         tk.Button(row, text="Copy form link", command=lambda: copy(community.ISSUE_FORM_URL, "Link copied."),
                   **flat).pack(side="left", padx=px(10))
         tk.Button(row, text="Close", command=lambda: self._close("report_window"),
-                  **{**flat, "bg": COL["orange"], "fg": COL["ink"], "activebackground": COL["orange_hi"]}).pack(
+                  **{**flat, "bg": COL["dark"], "fg": COL["ink"], "activebackground": COL["dark_hi"]}).pack(
             side="right")
         copied.pack(side="left", padx=px(10))
 

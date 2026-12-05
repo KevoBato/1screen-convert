@@ -50,6 +50,8 @@
 *.toml.local
 
 # Python
+/dist/
+/build/
 __pycache__/
 *.pyc
 .venv/

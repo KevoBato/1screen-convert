@@ -98,6 +98,15 @@ output is an ordinary DS ROM) but were not tried yet: please [report your game](
 
 ## Quick start (Windows)
 
+**This fork:** the portable folder has a `1Screen-Convert.exe`. Double-click it: no Python to install. It opens the
+launcher-style window (Team Rocket theme, `--interface lanceur`); the older windows stay available with
+`--interface romconvert`, `moderne` or `classique`. To build that folder yourself (Windows, Python 3.12 with
+`ndspy==4.2.0` and `pyinstaller`):
+
+```powershell
+py -3.12 -B portable\construire_exe.py dist
+```
+
 **Easiest, nothing to install:** download `1Screen-Convert-<version>-windows.exe` from the
 [releases page](https://github.com/rob-nrv/1screen-convert/releases) (when it is offered for that version) and
 double-click it. It carries its own Python and `ndspy`, and never goes online.
