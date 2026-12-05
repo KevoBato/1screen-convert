@@ -38,6 +38,10 @@
 # Donnees locales de l'application (preferences et rapports, MACRO-04)
 /donnees-locales/
 
+# Polices deposees par l'utilisateur (titre de gui4) : jamais redistribuees
+*.ttf
+*.otf
+
 # Secrets et environnement
 .env
 .env.*

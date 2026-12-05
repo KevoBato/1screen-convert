@@ -3,7 +3,8 @@
 """Point d'entree de l'application : `python -m osc.app` ouvre la fenetre ; les options passent sans fenetre.
 
 CLOSURE (labo) : `--interface moderne` (osc.app.gui2) ou `classique` (ancienne fenetre, repli).
-ROMCONVERT (labo) : `--interface romconvert` (defaut, osc.app.gui3, interface anglaise 1Screen Convert).
+ROMCONVERT (labo) : `--interface romconvert` (osc.app.gui3, interface anglaise 1Screen Convert).
+Fork : `--interface lanceur` (defaut, osc.app.gui4, style lanceur de jeux).
 MACRO-04 : `--version` ; sans tkinter, la fenetre ne s'ouvre pas et un message clair (code 9, environnement
 incomplet) remplace la trace Python.
 """
@@ -26,8 +27,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sortie", help="nom de la sortie ; sans lui, la sortie par defaut")
     p.add_argument("--nom", help="nom du fichier produit (.nds)")
     p.add_argument("--experimental", action="store_true", help="confirmer une sortie experimentale")
-    p.add_argument("--interface", choices=("romconvert", "moderne", "classique"), default="romconvert",
-                   help="1Screen Convert (defaut du labo ROMCONVERT), fenetre moderne, ou ancienne fenetre de repli")
+    p.add_argument("--interface", choices=("lanceur", "romconvert", "moderne", "classique"), default="lanceur",
+                   help="style lanceur (defaut du fork), 1Screen Convert (labo ROMCONVERT), fenetre moderne, ou "
+                        "ancienne fenetre de repli")
     return p
 
 
@@ -60,8 +62,11 @@ def main(argv=None) -> int:
     if args.interface == "moderne":
         from . import gui2       # pragma: no cover - ouvre une vraie fenetre, jamais dans les tests
         return gui2.main()
-    from . import gui3           # pragma: no cover - ouvre une vraie fenetre, jamais dans les tests
-    return gui3.main()
+    if args.interface == "romconvert":
+        from . import gui3       # pragma: no cover - ouvre une vraie fenetre, jamais dans les tests
+        return gui3.main()
+    from . import gui4           # pragma: no cover - ouvre une vraie fenetre, jamais dans les tests
+    return gui4.main()
 
 
 if __name__ == "__main__":

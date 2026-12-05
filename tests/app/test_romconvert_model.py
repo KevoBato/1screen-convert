@@ -197,7 +197,8 @@ class Failures(unittest.TestCase):
 class Launcher(unittest.TestCase):
     def test_rom_convert_is_the_lab_default_and_old_windows_remain(self):
         p = app_main.build_parser()
-        self.assertEqual(p.parse_args([]).interface, "romconvert")
+        self.assertEqual(p.parse_args([]).interface, "lanceur")
+        self.assertEqual(p.parse_args(["--interface", "romconvert"]).interface, "romconvert")
         self.assertEqual(p.parse_args(["--interface", "moderne"]).interface, "moderne")
         self.assertEqual(p.parse_args(["--interface", "classique"]).interface, "classique")
 
