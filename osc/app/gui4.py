@@ -45,7 +45,7 @@ COL = {
     "dark": "#1e1d23", "dark_hi": "#2d2b33", "pill": "#23222a", "pill_hi": "#33313b",
     "off": "#4a3f43", "off_ink": "#9d8c90", "tint": "#0b0a0d", "accent": "#ff4a55",
     "ok": "#7fe0b0", "run": "#ffb347", "err": "#ff6b6b", "idle": "#a8959a",
-    "logo_fill": "#e3263a", "logo_band": "#ffffff", "logo_line": "#050505",
+    "logo_fill": "#e3263a", "logo_band": "#a9abb3", "logo_line": "#050505",
 }
 # Degrades de la scene (position relative, couleur) : ciel de nuit rougi par l'eruption, mer sombre en dessous.
 SKY = ((0.0, "#07060a"), (0.45, "#1b0e17"), (0.8, "#55181c"), (1.0, "#b8391c"))
@@ -103,7 +103,7 @@ def logo_layout(measure, x0: float, base: float, big: int, rest: int, small: int
     widths = [measure(ch, small) for ch in LOGO_SMALL]
     sx = (lower if lower is not None else out[1][0]) + kern * 2
     gap = max(0.0, (x - sx - sum(widths)) / (len(LOGO_SMALL) - 1))
-    y = base - rest * 0.8                           # au-dessus des minuscules, contours compris
+    y = base - rest * 0.98                          # au-dessus des minuscules : son contour ne les couvre pas
     for ch, width in zip(LOGO_SMALL, widths):
         out.append((sx, y, ch, small))
         sx += width + gap
@@ -306,6 +306,8 @@ class LauncherView:
                 else:
                     offsets = ring(line)
                     if depth == 2:
+                        if group is top:
+                            continue                                # pas d'ombre portee sur « Convert »
                         offsets = [(dx + shadow[0], dy + shadow[1]) for dx, dy in offsets]
                 for dx, dy in offsets:
                     cv.create_text(gx + dx, y + dy, text=ch, font=font, fill=color, anchor="sw", tags="logo")
